@@ -1,0 +1,3782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#02050b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>BUDDY — JARVIS Core AI Mirror</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=Orbitron:wght@400;500;600;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      background-color: #02050b;
+      color: #ffffff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-hud { font-family: 'Orbitron', 'Inter', sans-serif; }
+    .font-tech { font-family: 'Rajdhani', 'Inter', sans-serif; }
+
+    /* Hidden camera element (decoded at 60fps onto #mirrorCanvas) */
+    #liveCam {
+      position: fixed;
+      inset: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #mirrorCanvas, #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+    }
+    #mirrorCanvas { z-index: 1; background: #000; }
+    #fxCanvas { z-index: 2; pointer-events: none; }
+
+    /* Studio Vanity Fill-Light Perimeter Border */
+    #fillLightFrame {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease, box-shadow 0.35s ease;
+    }
+    #fillLightFrame.light-warm {
+      opacity: 1;
+      box-shadow: inset 0 0 0 18px rgba(255, 224, 178, 0.92), inset 0 0 65px 24px rgba(255, 214, 153, 0.55);
+    }
+    #fillLightFrame.light-daylight {
+      opacity: 1;
+      box-shadow: inset 0 0 0 18px rgba(244, 249, 255, 0.94), inset 0 0 65px 24px rgba(224, 242, 254, 0.52);
+    }
+    #fillLightFrame.light-studio {
+      opacity: 1;
+      box-shadow: inset 0 0 0 24px rgba(255, 255, 255, 0.98), inset 0 0 80px 30px rgba(255, 255, 255, 0.65);
+    }
+
+    /* High-Tech JARVIS Glass Surfaces */
+    .glass {
+      background: rgba(6, 12, 22, 0.58);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: background 0.22s ease, border-color 0.22s ease, color 0.22s ease, transform 0.15s ease, box-shadow 0.22s ease;
+    }
+
+    .glass-active {
+      background: rgba(14, 165, 233, 0.24);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(56, 189, 248, 0.78);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    .glass-accent {
+      background: rgba(8, 28, 48, 0.78);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(56, 189, 248, 0.7);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.24);
+      color: #7dd3fc;
+    }
+
+    .glass-energy {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.3), rgba(99, 102, 241, 0.28));
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(56, 189, 248, 0.78);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.32);
+      color: #e0f2fe;
+    }
+
+    /* High-contrast adaptive HUD when ISO WHITE background is active */
+    body.iso-white-active .glass {
+      background: rgba(9, 14, 24, 0.84);
+      border-color: rgba(14, 165, 233, 0.45);
+      color: #ffffff;
+    }
+    body.iso-white-active .hud-clock {
+      color: #09090b !important;
+      text-shadow: 0 1px 14px rgba(255, 255, 255, 0.9);
+    }
+    body.iso-white-active .hud-sub {
+      color: rgba(9, 9, 11, 0.72) !important;
+    }
+
+    /* Serious Mode calm override */
+    body.serious-mode .glass {
+      background: rgba(12, 12, 14, 0.72);
+      border-color: rgba(255, 255, 255, 0.16);
+      box-shadow: none;
+    }
+
+    /* Recording pulse */
+    @keyframes recPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.65); }
+      50%      { box-shadow: 0 0 0 8px rgba(244, 63, 94, 0); }
+    }
+    .rec-active-btn {
+      background: rgba(136, 19, 55, 0.82) !important;
+      border-color: rgba(251, 113, 133, 0.85) !important;
+      color: #ffe4e6 !important;
+      animation: recPulse 1.5s ease-in-out infinite;
+    }
+
+    /* Breathing Arc-Reactor Core */
+    @keyframes orbBreathe {
+      0%, 100% { transform: scale(1); opacity: 0.9; box-shadow: 0 0 26px rgba(56, 189, 248, 0.35); }
+      50%      { transform: scale(1.06); opacity: 1; box-shadow: 0 0 54px rgba(56, 189, 248, 0.7), 0 0 18px rgba(125, 211, 252, 0.75); }
+    }
+    .buddy-orb { animation: orbBreathe 3.2s ease-in-out infinite; }
+
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spinRev  { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    .arc-spin-slow { animation: spinSlow 14s linear infinite; }
+    .arc-spin-rev  { animation: spinRev 9s linear infinite; }
+
+    /* Live Voice Equalizer */
+    @keyframes eqPulse {
+      0%, 100% { transform: scaleY(0.28); opacity: 0.55; }
+      50%      { transform: scaleY(1); opacity: 1; }
+    }
+    .eq-bar {
+      width: 2.5px;
+      height: 14px;
+      border-radius: 9999px;
+      background: linear-gradient(to top, #38bdf8, #e0f2fe);
+      transform-origin: center;
+      animation: eqPulse 0.75s ease-in-out infinite;
+    }
+    .eq-bar:nth-child(2) { animation-delay: 0.14s; height: 18px; }
+    .eq-bar:nth-child(3) { animation-delay: 0.28s; height: 12px; }
+    .eq-bar:nth-child(4) { animation-delay: 0.08s; height: 16px; }
+    .eq-bar:nth-child(5) { animation-delay: 0.22s; height: 10px; }
+
+    /* Primary CTA button */
+    .power-cta {
+      background: linear-gradient(135deg, #e0f2fe 0%, #38bdf8 52%, #0ea5e9 100%);
+      color: #020617;
+      box-shadow: 0 0 34px rgba(56, 189, 248, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+    .power-cta:hover {
+      box-shadow: 0 0 46px rgba(56, 189, 248, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      filter: brightness(1.06);
+    }
+
+    @keyframes micListen {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45); }
+      50%      { box-shadow: 0 0 0 7px rgba(56, 189, 248, 0); }
+    }
+    .mic-listening {
+      border-color: rgba(56, 189, 248, 0.85) !important;
+      color: #7dd3fc !important;
+      animation: micListen 1.8s ease-in-out infinite;
+    }
+    .mic-speaking {
+      background: rgba(14, 165, 233, 0.32) !important;
+      border-color: #38bdf8 !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.65);
+    }
+
+    /* Compact Mirror Keyboard Keys */
+    .mk-key {
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 400;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.1s, transform 0.08s;
+    }
+    .mk-key:active {
+      background: rgba(56, 189, 248, 0.35);
+      transform: scale(0.94);
+    }
+
+    .safe-pad {
+      padding-top: max(14px, env(safe-area-inset-top));
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <!-- 1. CORE MIRROR LAYERS (LIVE VIDEO + 60FPS CANVAS + FX + FILL LIGHT + NEURAL AUDIO) -->
+  <video id="liveCam" autoplay playsinline muted></video>
+  <canvas id="mirrorCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+  <div id="fillLightFrame"></div>
+  <audio id="ttsAudioEl" playsinline preload="auto" class="hidden"></audio>
+
+  <!-- 2. ICONIC LAUNCH SCREEN (HIGH-TECH JARVIS ARC-CORE BOOT) -->
+  <div id="powerOverlay"
+       class="fixed inset-0 z-50 bg-[#02050b] flex flex-col items-center justify-between safe-pad px-6 py-9 transition-opacity duration-700"
+       style="background-image: radial-gradient(circle at 50% 38%, rgba(14, 165, 233, 0.18), rgba(2, 5, 11, 0.97) 62%);">
+    <!-- Top Hairline Brand Mark -->
+    <div class="w-full max-w-sm flex items-center justify-between font-hud text-[9px] tracking-[0.28em] uppercase text-sky-300/65">
+      <span>BUDDY // OS MK-VII</span>
+      <span class="flex items-center gap-1.5 text-emerald-300/85">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        CORE ONLINE
+      </span>
+    </div>
+
+    <!-- Center Focal Identity: Holographic Arc-Reactor Core -->
+    <div class="w-full max-w-xs text-center space-y-6">
+      <div class="space-y-4">
+        <div class="relative w-28 h-28 mx-auto flex items-center justify-center">
+          <div class="arc-spin-slow absolute inset-0 rounded-full border border-dashed border-sky-400/45"></div>
+          <div class="arc-spin-rev absolute inset-2.5 rounded-full border-2 border-t-sky-300 border-r-transparent border-b-cyan-500/75 border-l-transparent"></div>
+          <div class="buddy-orb w-16 h-16 rounded-full border border-sky-300/60 bg-gradient-to-b from-sky-400/25 via-cyan-500/10 to-transparent flex items-center justify-center">
+            <div class="w-3.5 h-3.5 rounded-full bg-sky-100 shadow-[0_0_24px_#38bdf8,0_0_10px_#ffffff]"></div>
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <h1 class="font-hud text-3xl font-semibold tracking-[0.34em] text-white uppercase pl-[0.34em] drop-shadow-[0_0_18px_rgba(56,189,248,0.45)]">BUDDY</h1>
+          <p class="font-tech text-xs text-sky-200/75 tracking-[0.22em] uppercase">
+            Your Personal JARVIS · World Inside The Mirror
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-1.5 font-tech text-[10px] tracking-[0.14em] uppercase text-sky-200/75">
+          <span class="glass px-2 py-0.5 rounded-full">478-PT OPTICS</span>
+          <span class="glass px-2 py-0.5 rounded-full">LIVE VOICE</span>
+          <span class="glass px-2 py-0.5 rounded-full">LIVE TELEMETRY</span>
+        </div>
+      </div>
+
+      <!-- Minimal Personalization + Regional Language Picker -->
+      <div class="space-y-3">
+        <div class="glass rounded-full px-4 py-2 flex items-center justify-between gap-2">
+          <span class="font-hud text-[9px] uppercase tracking-[0.18em] text-sky-300/75">Callsign</span>
+          <input id="launchNameInput" type="text" maxlength="24" placeholder="Your name"
+                 class="bg-transparent text-right text-xs text-white font-medium outline-none w-32 placeholder-white/30" />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-1.5">
+          <button type="button" data-launch-lang="auto" class="launch-lang-btn glass-active px-2.5 py-1 rounded-full text-[10px] tracking-wider uppercase">Auto</button>
+          <button type="button" data-launch-lang="en-IN" class="launch-lang-btn glass px-2.5 py-1 rounded-full text-[10px] tracking-wider uppercase">EN</button>
+          <button type="button" data-launch-lang="te-IN" class="launch-lang-btn glass px-2.5 py-1 rounded-full text-[10px]">తెలుగు</button>
+          <button type="button" data-launch-lang="hi-IN" class="launch-lang-btn glass px-2.5 py-1 rounded-full text-[10px]">हिन्दी</button>
+          <button type="button" data-launch-lang="mr-IN" class="launch-lang-btn glass px-2.5 py-1 rounded-full text-[10px]">मराठी</button>
+        </div>
+      </div>
+
+      <!-- Camera Permission / Diagnostic Fallback Box -->
+      <div id="powerErrorBox" class="hidden rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3.5 text-left space-y-2.5">
+        <p id="powerErrorText" class="text-xs text-amber-200 leading-relaxed"></p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="retryCamBtn"
+                  class="py-2 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-200 text-[11px] font-medium">
+            Retry Camera
+          </button>
+          <button type="button" id="demoModeBtn"
+                  class="py-2 rounded-full bg-sky-400/20 border border-sky-400/50 text-sky-200 text-[11px] font-medium">
+            Open Studio Mode
+          </button>
+        </div>
+      </div>
+
+      <button type="button" id="powerOnBtn"
+              class="power-cta font-hud w-full py-3.5 px-6 rounded-full font-semibold text-xs tracking-[0.24em] uppercase active:scale-[0.98] transition-all">
+        Engage Buddy
+      </button>
+    </div>
+
+    <!-- Bottom Minimal Spec Line -->
+    <div class="font-tech text-[11px] text-sky-200/45 tracking-[0.18em] uppercase text-center">
+      English &nbsp;·&nbsp; తెలుగు &nbsp;·&nbsp; हिन्दी &nbsp;·&nbsp; मराठी &nbsp;·&nbsp; Live AI Director
+    </div>
+  </div>
+
+  <!-- 3. PURE MIRROR STANDBY OVERLAY (TRUE #000000 FOR GLASS MODE) -->
+  <div id="standbyOverlay"
+       class="hidden fixed inset-0 z-30 flex flex-col justify-between safe-pad pointer-events-none transition-opacity duration-500">
+    <div class="flex items-start justify-between">
+      <div class="select-none">
+        <div id="standbyClock" class="font-hud text-3xl sm:text-4xl font-light tracking-wider text-white/90">00:00</div>
+        <div id="standbyDate" class="font-tech text-[11px] uppercase tracking-[0.22em] text-sky-200/55 mt-1">Mon · Dec 21</div>
+      </div>
+      <div class="glass px-3 py-1 rounded-full font-hud text-[9px] tracking-[0.2em] uppercase text-sky-200/75 flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
+        <span>STANDBY</span>
+      </div>
+    </div>
+
+    <div class="w-full flex flex-col items-center gap-3 pb-2 pointer-events-auto">
+      <div id="standbyInterim" class="hidden glass px-4 py-1.5 rounded-full text-xs text-sky-200/90 max-w-md truncate"></div>
+      <button type="button" id="wakeBtn"
+              class="glass px-5 py-2.5 rounded-full font-hud text-[10px] tracking-[0.2em] uppercase text-white/90 hover:border-sky-400/70 active:scale-95">
+        Say &ldquo;Wake up Buddy&rdquo; &nbsp;·&nbsp; Tap to Wake
+      </button>
+    </div>
+  </div>
+
+  <!-- 4. ACTIVE JARVIS HUD LAYER (EDGE-ALIGNED, ZERO CENTER OBSTRUCTION) -->
+  <div id="hudLayer" class="hidden fixed inset-0 z-20 flex flex-col justify-between safe-pad pointer-events-none">
+
+    <!-- TOP BAR: Clock + JARVIS Telemetry (Left) + Clean Power Controls (Right) -->
+    <header class="flex items-start justify-between w-full gap-2">
+      <div class="pointer-events-auto select-none">
+        <div class="flex items-baseline gap-2.5">
+          <div id="clockTime" class="hud-clock font-hud text-2xl sm:text-3xl font-medium tracking-wider leading-none text-white">
+            00:00
+          </div>
+          <div id="clockDate" class="hud-sub font-tech text-[11px] uppercase tracking-[0.2em] text-sky-200/75">
+            Mon · Dec 21
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 mt-2">
+          <span class="glass px-2.5 py-0.5 rounded-full font-hud text-[8.5px] tracking-[0.2em] uppercase flex items-center gap-1.5 text-sky-200">
+            <span id="liveDot" class="w-1.5 h-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8] animate-pulse"></span>
+            <span>BUDDY // CORE</span>
+          </span>
+
+          <button type="button" id="liveVoicePill" title="Real-Time Voice Link (Tap to Toggle / Reconnect)"
+                  class="glass px-2.5 py-0.5 rounded-full font-hud text-[8.5px] tracking-[0.16em] uppercase flex items-center gap-1.5 text-amber-200 hover:border-sky-400/60">
+            <span id="liveVoiceDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="liveVoiceLabel">LINKING</span>
+          </button>
+
+          <button type="button" id="langCycleBtn" title="Switch Language (Auto / EN / తెలుగు / हिन्दी / मराठी)"
+                  class="glass px-2.5 py-0.5 rounded-full text-[9px] tracking-[0.14em] uppercase text-white/90 hover:border-sky-400/60">
+            AUTO
+          </button>
+
+          <button type="button" id="speakerQuickBtn" title="Toggle Speaker Voice"
+                  class="glass px-2 py-0.5 rounded-full text-[9px] tracking-[0.12em] uppercase text-white/85 hover:border-sky-400/60 flex items-center gap-1">
+            <span id="speakerIcon">🔊</span>
+            <span id="speakerLabel">ON</span>
+          </button>
+
+          <span id="seriousChip" class="hidden glass px-2.5 py-0.5 rounded-full font-hud text-[8.5px] tracking-[0.16em] uppercase text-zinc-200">
+            SERIOUS
+          </span>
+          <span id="routineChip" class="hidden glass-accent px-2.5 py-0.5 rounded-full text-[9px] tracking-[0.14em] uppercase font-mono">
+            02:00 BRUSHING
+          </span>
+          <span id="modeChip" class="hidden glass-accent px-2.5 py-0.5 rounded-full font-tech text-[10px] tracking-[0.14em] uppercase">
+            LEFT EYE · 2.8X
+          </span>
+          <button type="button" id="recChip" title="Tap to Stop &amp; Save Video"
+                  class="hidden rec-active-btn glass px-2.5 py-0.5 rounded-full text-[9px] tracking-[0.16em] uppercase font-mono flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+            <span id="recTimerText">REC 00:00</span>
+          </button>
+        </div>
+
+        <!-- Live Biometric JARVIS Telemetry Strip -->
+        <div id="telemetryBar" class="mt-1.5 flex items-center gap-1.5 font-tech text-[10px] tracking-[0.16em] uppercase text-sky-200/75">
+          <span class="glass px-2 py-0.5 rounded-md flex items-center gap-1">
+            <span class="text-sky-400/80">VIBE</span>
+            <span id="telEnergy" class="text-white font-semibold">READY</span>
+          </span>
+          <span class="glass px-2 py-0.5 rounded-md flex items-center gap-1">
+            <span class="text-sky-400/80">FOCUS</span>
+            <span id="telFocus" class="text-white font-semibold">SCAN</span>
+          </span>
+          <span id="telLock" class="hidden sm:inline-flex glass px-2 py-0.5 rounded-md text-emerald-300/90 font-semibold">
+            478-PT LOCK
+          </span>
+        </div>
+      </div>
+
+      <!-- Top-Right: High-Tech Circular Power Controls -->
+      <div class="flex items-center gap-1.5 pointer-events-auto">
+        <!-- Instant JARVIS Energy Boost / Cheer-Up -->
+        <button type="button" id="hypeBtn" title="JARVIS Power Boost &amp; Cheer-Up"
+                class="glass-energy w-9 h-9 rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition">
+          <svg class="w-4 h-4 text-sky-200" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </button>
+
+        <!-- Record Directed Video -->
+        <button type="button" id="recBtn" title="Record Video (Say 'Record a video')"
+                class="glass w-9 h-9 rounded-full flex items-center justify-center hover:border-sky-400/60">
+          <span id="recBtnDot" class="w-2.5 h-2.5 rounded-full bg-rose-500 transition-all"></span>
+        </button>
+
+        <!-- Studio Vanity Fill-Light -->
+        <button type="button" id="fillLightBtn" title="Studio Fill-Light (Off / Warm / Daylight / Studio)"
+                class="glass w-9 h-9 rounded-full flex items-center justify-center hover:border-sky-400/60">
+          <svg class="w-4 h-4 text-white/90" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        </button>
+
+        <!-- Precision Optics Drawer (Zoom + ISO White) -->
+        <button type="button" id="opticsToggleBtn" title="Precision Optics (Zoom &amp; Studio Whiteout)"
+                class="glass w-9 h-9 rounded-full flex items-center justify-center hover:border-sky-400/60">
+          <svg class="w-4 h-4 text-white/90" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.2-5.2m0 0A7.5 7.5 0 105.2 5.2a7.5 7.5 0 0010.6 10.6zM10.5 7.5v6m3-3h-6" />
+          </svg>
+        </button>
+
+        <!-- Mirror Standby -->
+        <button type="button" id="sleepBtn" title="Mirror Standby"
+                class="glass w-9 h-9 rounded-full flex items-center justify-center hover:border-sky-400/60">
+          <svg class="w-4 h-4 text-white/90" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+
+        <!-- Studio Menu (Rules, Voice, Memory, Clips) -->
+        <button type="button" id="menuBtn" title="Buddy Studio &amp; Settings"
+                class="glass w-9 h-9 rounded-full flex items-center justify-center hover:border-sky-400/60">
+          <svg class="w-4 h-4 text-white/90" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h10" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- BOTTOM DOCK: Captions + Saved Clip Bar + Collapsible Drawers + Command Pill -->
+    <footer class="w-full max-w-xl mx-auto space-y-2 pointer-events-auto">
+
+      <!-- Saved Video Direct-Download Bar -->
+      <div id="savedClipBar" class="hidden glass-accent rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-sm">🎬</span>
+          <span id="savedClipName" class="text-[11px] text-white/95 truncate">Video saved to Files</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="savedClipDownloadBtn" class="glass-active px-2.5 py-1 rounded-full text-[10px] font-medium">Download</button>
+          <button type="button" id="savedClipShareBtn" class="hidden glass px-2.5 py-1 rounded-full text-[10px]">Share</button>
+          <button type="button" id="savedClipDismissBtn" class="text-white/50 hover:text-white text-xs px-1">✕</button>
+        </div>
+      </div>
+
+      <!-- Live Interim Speech Ticker -->
+      <div id="awakeInterim" class="hidden text-center">
+        <span class="glass inline-block px-3.5 py-1 rounded-full text-[11px] text-sky-200/95 max-w-full truncate"></span>
+      </div>
+
+      <!-- Floating Translucent Buddy Subtitle + Live Voice Equalizer + Replay -->
+      <div id="captionBubble"
+           class="hidden glass rounded-2xl px-4 py-2.5 relative max-h-[20vh] overflow-y-auto transition-all">
+        <div class="absolute top-2.5 right-2.5 flex items-center gap-2">
+          <div id="voiceEq" class="hidden items-center gap-0.5 pr-1">
+            <span class="eq-bar"></span>
+            <span class="eq-bar"></span>
+            <span class="eq-bar"></span>
+            <span class="eq-bar"></span>
+            <span class="eq-bar"></span>
+          </div>
+          <button type="button" id="replayVoiceBtn" title="Play Voice Again"
+                  class="text-sky-300/80 hover:text-white text-xs">🔊</button>
+          <button type="button" id="dismissCaptionBtn" class="text-white/40 hover:text-white text-xs">✕</button>
+        </div>
+        <div id="captionText" class="pr-20 text-xs sm:text-sm font-light leading-relaxed text-white/95"></div>
+      </div>
+
+      <!-- PRECISION OPTICS DRAWER (Tracked Zoom + ISO WHITE Studio Whiteout) -->
+      <div id="opticsDrawer" class="hidden glass rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-hud text-[9px] tracking-[0.2em] uppercase text-sky-300/80">478-PT Tracked Optics</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="zoomToggleBtn" class="glass px-2.5 py-1 rounded-full text-[10px] font-medium uppercase tracking-wider">Zoom</button>
+            <button type="button" id="isoWhiteBtn" class="glass px-2.5 py-1 rounded-full text-[10px] font-medium uppercase tracking-wider">ISO White</button>
+            <button type="button" id="resetOpticsBtn" class="glass px-2.5 py-1 rounded-full text-[10px] text-rose-300 uppercase tracking-wider">Reset</button>
+          </div>
+        </div>
+
+        <!-- Anatomical Target Chips -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button type="button" data-target="full" class="target-btn glass-active px-2.5 py-1 rounded-full text-[11px] shrink-0">Full</button>
+          <button type="button" data-target="left_eye" class="target-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Left Eye</button>
+          <button type="button" data-target="right_eye" class="target-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Right Eye</button>
+          <button type="button" data-target="eyes" class="target-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Both Eyes</button>
+          <button type="button" data-target="nose" class="target-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Nose</button>
+          <button type="button" data-target="forehead" class="target-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Forehead</button>
+          <button type="button" data-target="left_ear" class="target-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Left Ear</button>
+          <button type="button" data-target="right_ear" class="target-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Right Ear</button>
+          <button type="button" data-target="lips" class="target-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Lips</button>
+        </div>
+
+        <!-- Precision Sliders -->
+        <div class="grid grid-cols-2 gap-3 pt-0.5">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[10px] text-white/70">
+              <span>Zoom Depth</span>
+              <span id="zoomVal" class="font-mono text-sky-300">1.0x</span>
+            </div>
+            <input id="zoomSlider" type="range" min="1" max="5" step="0.1" value="1" class="w-full accent-sky-400 h-1" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[10px] text-white/70">
+              <span>Whiteout Softness</span>
+              <span id="featherVal" class="font-mono text-sky-300">22px</span>
+            </div>
+            <input id="featherSlider" type="range" min="4" max="50" step="2" value="22" class="w-full accent-sky-400 h-1" />
+          </div>
+        </div>
+      </div>
+
+      <!-- LIVE FX & EMOJI DRAWER -->
+      <div id="fxDrawer" class="hidden glass rounded-2xl p-2.5 space-y-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <span class="text-[9px] uppercase tracking-widest text-white/45 shrink-0 pr-1">Emoji</span>
+          <button type="button" data-emoji="🔥" class="fx-emoji-btn glass px-2.5 py-1 rounded-full text-sm">🔥</button>
+          <button type="button" data-emoji="⚡" class="fx-emoji-btn glass px-2.5 py-1 rounded-full text-sm">⚡</button>
+          <button type="button" data-emoji="🚀" class="fx-emoji-btn glass px-2.5 py-1 rounded-full text-sm">🚀</button>
+          <button type="button" data-emoji="👑" class="fx-emoji-btn glass px-2.5 py-1 rounded-full text-sm">👑</button>
+          <button type="button" data-emoji="✨" class="fx-emoji-btn glass px-2.5 py-1 rounded-full text-sm">✨</button>
+          <button type="button" data-emoji="😎" class="fx-emoji-btn glass px-2.5 py-1 rounded-full text-sm">😎</button>
+          <button type="button" data-emoji="❤️" class="fx-emoji-btn glass px-2.5 py-1 rounded-full text-sm">❤️</button>
+          <button type="button" data-emoji="🎉" class="fx-emoji-btn glass px-2.5 py-1 rounded-full text-sm">🎉</button>
+        </div>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <span class="text-[9px] uppercase tracking-widest text-white/45 shrink-0 pr-1">FX</span>
+          <button type="button" data-anim="boost" class="fx-anim-btn glass-energy px-2.5 py-1 rounded-full text-[11px] shrink-0">⚡ Boost</button>
+          <button type="button" data-anim="jarvis" class="fx-anim-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Jarvis</button>
+          <button type="button" data-anim="scan" class="fx-anim-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Scan</button>
+          <button type="button" data-anim="aura" class="fx-anim-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Aura</button>
+          <button type="button" data-anim="sparkles" class="fx-anim-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Sparkles</button>
+          <button type="button" data-anim="hype" class="fx-anim-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Hype</button>
+          <button type="button" data-anim="matrix" class="fx-anim-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Matrix</button>
+          <button type="button" data-anim="confetti" class="fx-anim-btn glass px-2.5 py-1 rounded-full text-[11px] shrink-0">Confetti</button>
+          <button type="button" data-anim="clear" class="fx-anim-btn glass px-2.5 py-1 rounded-full text-[11px] text-rose-300 shrink-0">Clear</button>
+        </div>
+      </div>
+
+      <!-- SINGLE HIGH-TECH FLOATING COMMAND PILL -->
+      <div class="glass rounded-full p-1 flex items-center gap-1 shadow-[0_8px_36px_rgba(0,0,0,0.55),0_0_20px_rgba(56,189,248,0.14)]">
+        <button type="button" id="micBtn" title="Speak or Tap to Interrupt Buddy"
+                class="w-9 h-9 rounded-full border border-sky-400/35 flex items-center justify-center shrink-0 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+          </svg>
+        </button>
+
+        <input id="cmdInput" type="text" autocomplete="off"
+               placeholder="Ask Buddy anything — EN, తెలుగు, हिन्दी, मराठी..."
+               class="flex-1 bg-transparent text-white placeholder-sky-100/45 text-xs sm:text-sm font-light outline-none px-2 min-w-0" />
+
+        <button type="button" id="fxToggleBtn" title="Live Emojis &amp; Holographic FX"
+                class="w-8 h-8 rounded-full flex items-center justify-center text-sky-200/80 hover:text-white shrink-0">
+          ✨
+        </button>
+
+        <button type="button" id="kbdToggleBtn" title="Mirror On-Screen Keyboard"
+                class="w-8 h-8 rounded-full flex items-center justify-center text-sky-200/80 hover:text-white shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm4 3h.01M10 10h.01M13 10h.01M16 10h.01M7 13h.01M10 13h.01M13 13h.01M16 13h.01M8 16h8" />
+          </svg>
+        </button>
+
+        <button type="button" id="flipCamBtn" title="Switch Front / Rear Camera"
+                class="w-8 h-8 rounded-full flex items-center justify-center text-sky-200/80 hover:text-white shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+
+        <button type="button" id="sendBtn" title="Send"
+                class="power-cta w-9 h-9 rounded-full flex items-center justify-center active:scale-95 shrink-0 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- COMPACT ON-SCREEN MIRROR KEYBOARD -->
+      <div id="keyboardDrawer" class="hidden glass rounded-2xl p-2">
+        <div id="kbdContainer" class="space-y-1.5"></div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 5. STUDIO MENU OVERLAY (VOICE, RULES, MEMORY, NATIVE UTILITIES, CLIPS) -->
+  <div id="menuOverlay"
+       class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-xl flex items-center justify-center p-4">
+    <div class="glass w-full max-w-md max-h-[88dvh] rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-sky-400/20 flex items-center justify-between">
+        <div>
+          <h2 class="font-hud text-sm font-semibold tracking-[0.22em] uppercase text-white">Buddy Studio</h2>
+          <p class="text-[11px] text-sky-200/60 mt-0.5">JARVIS Brain · Voice · Serious Rules · Clips</p>
+        </div>
+        <button type="button" id="closeMenuBtn" class="glass w-8 h-8 rounded-full flex items-center justify-center text-xs hover:text-white">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 text-xs">
+        <!-- Profile & Neural Voice Engine -->
+        <section class="space-y-2.5">
+          <div class="font-hud text-[9px] uppercase tracking-[0.2em] text-sky-300/75">Identity &amp; Neural Speaker</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="glass rounded-xl px-3 py-2">
+              <div class="text-[9px] uppercase tracking-wider text-white/45 mb-0.5">Your Name</div>
+              <input id="userNameInput" type="text" maxlength="24"
+                     class="w-full bg-transparent text-white text-xs font-medium outline-none" />
+            </div>
+            <div class="glass rounded-xl px-3 py-2">
+              <div class="text-[9px] uppercase tracking-wider text-white/45 mb-0.5">Buddy Voice</div>
+              <select id="voiceSelect" class="w-full bg-transparent text-white text-xs font-medium outline-none">
+                <option value="Puck" class="bg-slate-950">Puck (Upbeat JARVIS)</option>
+                <option value="Zephyr" class="bg-slate-950">Zephyr (Bright &amp; Energetic)</option>
+                <option value="Fenrir" class="bg-slate-950">Fenrir (High Energy)</option>
+                <option value="Charon" class="bg-slate-950">Charon (Deep Calm)</option>
+                <option value="Kore" class="bg-slate-950">Kore (Crisp Clear)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" id="testEnBtn" class="glass py-2 rounded-xl text-[10px] hover:border-sky-400/60">🔊 EN</button>
+            <button type="button" id="testTeBtn" class="glass py-2 rounded-xl text-[10px] hover:border-sky-400/60">🔊 తెలుగు</button>
+            <button type="button" id="testHiBtn" class="glass py-2 rounded-xl text-[10px] hover:border-sky-400/60">🔊 हिन्दी</button>
+            <button type="button" id="testMrBtn" class="glass py-2 rounded-xl text-[10px] hover:border-sky-400/60">🔊 मराठी</button>
+          </div>
+        </section>
+
+        <!-- Native Bathroom Mirror Utilities -->
+        <section class="space-y-2.5">
+          <div class="font-hud text-[9px] uppercase tracking-[0.2em] text-sky-300/75">Native Mirror Utilities</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="exitCheckBtn" class="glass rounded-xl p-3 text-left hover:border-sky-400/60">
+              <div class="font-medium text-white">5s Exit Check</div>
+              <div class="text-[10px] text-white/50 mt-0.5">Honest hair &amp; collar scan</div>
+            </button>
+            <button type="button" id="routineStartBtn" class="glass rounded-xl p-3 text-left hover:border-sky-400/60">
+              <div class="font-medium text-white">2-Min Routine Ring</div>
+              <div class="text-[10px] text-white/50 mt-0.5">Hands-free edge timer</div>
+            </button>
+            <button type="button" id="seriousToggleBtn" class="glass rounded-xl p-3 text-left hover:border-sky-400/60">
+              <div id="seriousBtnTitle" class="font-medium text-white">Serious Mode</div>
+              <div class="text-[10px] text-white/50 mt-0.5">Zero banter, pure calm</div>
+            </button>
+            <button type="button" id="glassModeBtn" class="glass rounded-xl p-3 text-left hover:border-sky-400/60">
+              <div id="glassBtnTitle" class="font-medium text-white">Hardware Glass Mode</div>
+              <div class="text-[10px] text-white/50 mt-0.5">Pure #000 for 2-way glass</div>
+            </button>
+          </div>
+        </section>
+
+        <!-- Non-Negotiable Serious Rules -->
+        <section class="space-y-2.5">
+          <div class="font-hud text-[9px] uppercase tracking-[0.2em] text-sky-300/75">My Serious Guidelines (Non-Negotiable)</div>
+          <div id="rulesList" class="space-y-1.5"></div>
+          <div class="flex gap-1.5">
+            <input id="newRuleInput" type="text" placeholder="Add a strict rule Buddy must always obey..."
+                   class="flex-1 glass rounded-xl px-3 py-2 text-xs text-white placeholder-white/35 outline-none" />
+            <button type="button" id="addRuleBtn" class="glass-active px-3.5 rounded-xl text-xs font-medium">Add</button>
+          </div>
+        </section>
+
+        <!-- Living Memory & Mirror Reminders -->
+        <section class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-hud text-[9px] uppercase tracking-[0.2em] text-sky-300/75">Living Memory &amp; Sticky Notes</span>
+            <button type="button" id="clearMemoryBtn" class="text-[10px] text-rose-300/80 hover:text-rose-300">Clear All</button>
+          </div>
+          <div id="memoryList" class="glass rounded-xl p-3 text-[11px] text-white/70 space-y-1"></div>
+        </section>
+
+        <!-- Recorded Videos This Session -->
+        <section id="clipsSection" class="hidden space-y-2">
+          <div class="font-hud text-[9px] uppercase tracking-[0.2em] text-sky-300/75">Recorded Videos</div>
+          <div id="clipsList" class="space-y-1.5"></div>
+        </section>
+
+        <!-- Core Switches -->
+        <section class="space-y-2">
+          <div class="font-hud text-[9px] uppercase tracking-[0.2em] text-sky-300/75">System Preferences</div>
+
+          <label class="flex items-center justify-between glass rounded-xl px-3 py-2.5 cursor-pointer">
+            <div>
+              <div class="font-medium">Proactive Presence</div>
+              <div class="text-[10px] text-white/45">Greets you naturally when you step up</div>
+            </div>
+            <input id="toggleProactive" type="checkbox" class="w-4 h-4 accent-sky-400" />
+          </label>
+
+          <label class="flex items-center justify-between glass rounded-xl px-3 py-2.5 cursor-pointer">
+            <div>
+              <div class="font-medium">Instant Live Barge-In</div>
+              <div class="text-[10px] text-white/45">Speak anytime — Buddy stops mid-word &amp; pivots instantly</div>
+            </div>
+            <input id="toggleBargeIn" type="checkbox" class="w-4 h-4 accent-sky-400" />
+          </label>
+
+          <label class="flex items-center justify-between glass rounded-xl px-3 py-2.5 cursor-pointer">
+            <div>
+              <div class="font-medium">Speaker Voice Output</div>
+              <div class="text-[10px] text-white/45">Neural voice in EN, తెలుగు, हिन्दी, मराठी</div>
+            </div>
+            <input id="toggleTTS" type="checkbox" class="w-4 h-4 accent-sky-400" />
+          </label>
+
+          <label class="flex items-center justify-between glass rounded-xl px-3 py-2.5 cursor-pointer">
+            <div>
+              <div class="font-medium">Tracking Reticle</div>
+              <div class="text-[10px] text-white/45">Subtle corners on locked facial features</div>
+            </div>
+            <input id="toggleReticle" type="checkbox" class="w-4 h-4 accent-sky-400" />
+          </label>
+
+          <label class="flex items-center justify-between glass rounded-xl px-3 py-2.5 cursor-pointer">
+            <div>
+              <div class="font-medium">JARVIS Telemetry HUD</div>
+              <div class="text-[10px] text-white/45">Holographic corner frame &amp; live vibe stats</div>
+            </div>
+            <input id="toggleJarvisHud" type="checkbox" class="w-4 h-4 accent-sky-400" />
+          </label>
+
+          <label class="flex items-center justify-between glass rounded-xl px-3 py-2.5 cursor-pointer">
+            <div>
+              <div class="font-medium">Always-On Live Vision</div>
+              <div class="text-[10px] text-white/45">Buddy sees your reflection while replying</div>
+            </div>
+            <input id="toggleAlwaysVision" type="checkbox" class="w-4 h-4 accent-sky-400" />
+          </label>
+
+          <div class="glass rounded-xl px-3 py-2.5 space-y-1">
+            <div class="text-[10px] text-white/55">Gemini API Key (optional in preview · unlocks Live WebSocket Voice everywhere)</div>
+            <input id="customKeyInput" type="password" placeholder="Paste Gemini API key (AIza...)..."
+                   class="w-full bg-transparent text-xs text-white placeholder-white/30 outline-none" />
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. APPLICATION ENGINE -->
+  <script type="module">
+    import { GoogleGenAI, Modality, Type } from 'https://esm.sh/@google/genai';
+
+    // -------------------------------------------------------------------------
+    // 0. SILENCE HARMLESS MEDIAPIPE / TFLITE WASM "INFO:" STDERR LOGS
+    // -------------------------------------------------------------------------
+    function isHarmlessTfliteInfo(args) {
+      try {
+        const msg = args.map(a => (typeof a === 'string' ? a : '')).join(' ');
+        return (
+          msg.includes('INFO: Created TensorFlow Lite XNNPACK delegate') ||
+          msg.includes('Graph successfully started running') ||
+          msg.includes('gl_context.cc')
+        );
+      } catch {
+        return false;
+      }
+    }
+
+    function installConsoleErrorGuard() {
+      if (console.error && console.error.__buddyGuarded) return;
+      const orig = console.error.bind(console);
+      const wrapped = (...args) => {
+        if (isHarmlessTfliteInfo(args)) return;
+        orig(...args);
+      };
+      wrapped.__buddyGuarded = true;
+      console.error = wrapped;
+    }
+    installConsoleErrorGuard();
+
+    let _moduleFactoryRef = window.ModuleFactory;
+    try {
+      Object.defineProperty(window, 'ModuleFactory', {
+        configurable: true,
+        get() { return _moduleFactoryRef; },
+        set(fn) {
+          if (typeof fn === 'function') {
+            _moduleFactoryRef = function(moduleArg = {}) {
+              const prevPrintErr = moduleArg.printErr;
+              moduleArg.printErr = (txt) => {
+                if (typeof txt === 'string' && isHarmlessTfliteInfo([txt])) return;
+                if (typeof prevPrintErr === 'function') prevPrintErr(txt);
+              };
+              return fn(moduleArg);
+            };
+          } else {
+            _moduleFactoryRef = fn;
+          }
+        }
+      });
+    } catch {}
+
+    // -------------------------------------------------------------------------
+    // 1. PERSISTENT CONFIG & STATE
+    // -------------------------------------------------------------------------
+    const STORAGE_KEY = 'buddy_jarvis_mirror_v8';
+    const LIVE_VOICES = ['Puck', 'Zephyr', 'Fenrir', 'Charon', 'Kore'];
+
+    const DEFAULT_CFG = {
+      userName: 'Vishu',
+      langMode: 'auto', // 'auto' | 'en-IN' | 'te-IN' | 'hi-IN' | 'mr-IN'
+      voiceName: 'Puck',
+      customApiKey: '',
+      ttsEnabled: true,
+      bargeInEnabled: true,
+      proactiveEnabled: true,
+      showReticle: true,
+      jarvisHud: true,
+      alwaysVision: true,
+      glassMode: false,
+      seriousMode: false,
+      rules: [
+        'Never joke around when I am serious or stressed.',
+        'Always be brutally honest about my appearance — never sugarcoat.',
+        'Keep replies short, sharp, and human — never waste my time.'
+      ],
+      memories: [],
+      stickyNotes: []
+    };
+
+    function loadCfg() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...DEFAULT_CFG, rules: [...DEFAULT_CFG.rules], memories: [], stickyNotes: [] };
+        const parsed = JSON.parse(raw);
+        const safeVoice = LIVE_VOICES.includes(parsed.voiceName) ? parsed.voiceName : 'Puck';
+        return {
+          ...DEFAULT_CFG,
+          ...parsed,
+          voiceName: safeVoice,
+          bargeInEnabled: parsed.bargeInEnabled !== undefined ? Boolean(parsed.bargeInEnabled) : true,
+          rules: Array.isArray(parsed.rules) ? parsed.rules : [...DEFAULT_CFG.rules],
+          memories: Array.isArray(parsed.memories) ? parsed.memories : [],
+          stickyNotes: Array.isArray(parsed.stickyNotes) ? parsed.stickyNotes : []
+        };
+      } catch {
+        return { ...DEFAULT_CFG, rules: [...DEFAULT_CFG.rules], memories: [], stickyNotes: [] };
+      }
+    }
+
+    let cfg = loadCfg();
+    function saveCfg() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch {}
+    }
+
+    // Verified DOM References
+    const el = {
+      liveCam: document.getElementById('liveCam'),
+      mirrorCanvas: document.getElementById('mirrorCanvas'),
+      fxCanvas: document.getElementById('fxCanvas'),
+      fillLightFrame: document.getElementById('fillLightFrame'),
+      ttsAudioEl: document.getElementById('ttsAudioEl'),
+
+      powerOverlay: document.getElementById('powerOverlay'),
+      launchNameInput: document.getElementById('launchNameInput'),
+      powerErrorBox: document.getElementById('powerErrorBox'),
+      powerErrorText: document.getElementById('powerErrorText'),
+      retryCamBtn: document.getElementById('retryCamBtn'),
+      demoModeBtn: document.getElementById('demoModeBtn'),
+      powerOnBtn: document.getElementById('powerOnBtn'),
+
+      standbyOverlay: document.getElementById('standbyOverlay'),
+      standbyClock: document.getElementById('standbyClock'),
+      standbyDate: document.getElementById('standbyDate'),
+      standbyInterim: document.getElementById('standbyInterim'),
+      wakeBtn: document.getElementById('wakeBtn'),
+
+      hudLayer: document.getElementById('hudLayer'),
+      clockTime: document.getElementById('clockTime'),
+      clockDate: document.getElementById('clockDate'),
+      liveDot: document.getElementById('liveDot'),
+      liveVoicePill: document.getElementById('liveVoicePill'),
+      liveVoiceDot: document.getElementById('liveVoiceDot'),
+      liveVoiceLabel: document.getElementById('liveVoiceLabel'),
+      langCycleBtn: document.getElementById('langCycleBtn'),
+      speakerQuickBtn: document.getElementById('speakerQuickBtn'),
+      speakerIcon: document.getElementById('speakerIcon'),
+      speakerLabel: document.getElementById('speakerLabel'),
+      seriousChip: document.getElementById('seriousChip'),
+      routineChip: document.getElementById('routineChip'),
+      modeChip: document.getElementById('modeChip'),
+      recChip: document.getElementById('recChip'),
+      recTimerText: document.getElementById('recTimerText'),
+      telemetryBar: document.getElementById('telemetryBar'),
+      telEnergy: document.getElementById('telEnergy'),
+      telFocus: document.getElementById('telFocus'),
+      telLock: document.getElementById('telLock'),
+
+      hypeBtn: document.getElementById('hypeBtn'),
+      recBtn: document.getElementById('recBtn'),
+      recBtnDot: document.getElementById('recBtnDot'),
+      fillLightBtn: document.getElementById('fillLightBtn'),
+      opticsToggleBtn: document.getElementById('opticsToggleBtn'),
+      sleepBtn: document.getElementById('sleepBtn'),
+      menuBtn: document.getElementById('menuBtn'),
+
+      savedClipBar: document.getElementById('savedClipBar'),
+      savedClipName: document.getElementById('savedClipName'),
+      savedClipDownloadBtn: document.getElementById('savedClipDownloadBtn'),
+      savedClipShareBtn: document.getElementById('savedClipShareBtn'),
+      savedClipDismissBtn: document.getElementById('savedClipDismissBtn'),
+
+      awakeInterim: document.getElementById('awakeInterim'),
+      captionBubble: document.getElementById('captionBubble'),
+      captionText: document.getElementById('captionText'),
+      voiceEq: document.getElementById('voiceEq'),
+      replayVoiceBtn: document.getElementById('replayVoiceBtn'),
+      dismissCaptionBtn: document.getElementById('dismissCaptionBtn'),
+
+      opticsDrawer: document.getElementById('opticsDrawer'),
+      zoomToggleBtn: document.getElementById('zoomToggleBtn'),
+      isoWhiteBtn: document.getElementById('isoWhiteBtn'),
+      resetOpticsBtn: document.getElementById('resetOpticsBtn'),
+      zoomSlider: document.getElementById('zoomSlider'),
+      zoomVal: document.getElementById('zoomVal'),
+      featherSlider: document.getElementById('featherSlider'),
+      featherVal: document.getElementById('featherVal'),
+
+      fxDrawer: document.getElementById('fxDrawer'),
+      micBtn: document.getElementById('micBtn'),
+      cmdInput: document.getElementById('cmdInput'),
+      fxToggleBtn: document.getElementById('fxToggleBtn'),
+      kbdToggleBtn: document.getElementById('kbdToggleBtn'),
+      flipCamBtn: document.getElementById('flipCamBtn'),
+      sendBtn: document.getElementById('sendBtn'),
+      keyboardDrawer: document.getElementById('keyboardDrawer'),
+      kbdContainer: document.getElementById('kbdContainer'),
+
+      menuOverlay: document.getElementById('menuOverlay'),
+      closeMenuBtn: document.getElementById('closeMenuBtn'),
+      userNameInput: document.getElementById('userNameInput'),
+      voiceSelect: document.getElementById('voiceSelect'),
+      testEnBtn: document.getElementById('testEnBtn'),
+      testTeBtn: document.getElementById('testTeBtn'),
+      testHiBtn: document.getElementById('testHiBtn'),
+      testMrBtn: document.getElementById('testMrBtn'),
+      exitCheckBtn: document.getElementById('exitCheckBtn'),
+      routineStartBtn: document.getElementById('routineStartBtn'),
+      seriousToggleBtn: document.getElementById('seriousToggleBtn'),
+      seriousBtnTitle: document.getElementById('seriousBtnTitle'),
+      glassModeBtn: document.getElementById('glassModeBtn'),
+      glassBtnTitle: document.getElementById('glassBtnTitle'),
+      rulesList: document.getElementById('rulesList'),
+      newRuleInput: document.getElementById('newRuleInput'),
+      addRuleBtn: document.getElementById('addRuleBtn'),
+      memoryList: document.getElementById('memoryList'),
+      clearMemoryBtn: document.getElementById('clearMemoryBtn'),
+      clipsSection: document.getElementById('clipsSection'),
+      clipsList: document.getElementById('clipsList'),
+
+      toggleProactive: document.getElementById('toggleProactive'),
+      toggleBargeIn: document.getElementById('toggleBargeIn'),
+      toggleTTS: document.getElementById('toggleTTS'),
+      toggleReticle: document.getElementById('toggleReticle'),
+      toggleJarvisHud: document.getElementById('toggleJarvisHud'),
+      toggleAlwaysVision: document.getElementById('toggleAlwaysVision'),
+      customKeyInput: document.getElementById('customKeyInput')
+    };
+
+    const mCtx = el.mirrorCanvas.getContext('2d');
+    const fxCtx = el.fxCanvas.getContext('2d');
+    const isoCanvas = document.createElement('canvas');
+    const isoCtx = isoCanvas.getContext('2d');
+
+    // Runtime Flags
+    let poweredOn = false;
+    let demoStudioMode = false;
+    let isAwake = true;
+    let facingMode = 'user';
+    let camStream = null;
+    let isStartingCam = false;
+    let renderLoopRunning = false;
+
+    // Language cycle order
+    const LANG_CYCLE = ['auto', 'en-IN', 'te-IN', 'hi-IN', 'mr-IN'];
+    const LANG_BADGE = {
+      auto: 'AUTO',
+      'en-IN': 'EN',
+      'te-IN': 'తెలుగు',
+      'hi-IN': 'हिन्दी',
+      'mr-IN': 'मराठी'
+    };
+
+    // Optics & Tracking State
+    const TARGET_LABELS = {
+      full: 'FULL',
+      left_eye: 'LEFT EYE',
+      right_eye: 'RIGHT EYE',
+      eyes: 'BOTH EYES',
+      nose: 'NOSE',
+      forehead: 'FOREHEAD',
+      left_ear: 'LEFT EAR',
+      right_ear: 'RIGHT EAR',
+      lips: 'LIPS'
+    };
+
+    const TARGET_DEFAULT_ZOOM = {
+      full: 1.0,
+      left_eye: 3.1,
+      right_eye: 3.1,
+      eyes: 2.3,
+      nose: 2.9,
+      forehead: 2.2,
+      left_ear: 2.8,
+      right_ear: 2.8,
+      lips: 3.0
+    };
+
+    const FEATURE_INDICES = {
+      left_eye:  [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398, 473],
+      right_eye: [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246, 468],
+      eyes:      [33, 133, 159, 145, 362, 263, 386, 374, 70, 300],
+      nose:      [1, 2, 4, 5, 6, 19, 45, 48, 64, 94, 98, 115, 168, 195, 197, 220, 275, 278, 294, 327, 344],
+      forehead:  [10, 67, 69, 103, 104, 105, 107, 108, 109, 151, 297, 299, 332, 333, 334, 336, 337, 338],
+      left_ear:  [356, 361, 366, 376, 389, 401, 435, 447, 454],
+      right_ear: [127, 132, 137, 147, 162, 177, 215, 227, 234],
+      lips:      [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95, 78, 185, 40, 39, 37, 0, 267, 269, 270, 409]
+    };
+
+    let activeTarget = 'full';
+    let zoomEnabled = false;
+    let targetZoomLevel = 1.0;
+    let isoWhiteEnabled = false;
+    let isoFeatherPx = 22;
+
+    const camView = { cx: 0.5, cy: 0.5, zoom: 1.0 };
+    const trackedFeat = { cx: 0.5, cy: 0.45, rx: 0.14, ry: 0.11, valid: false };
+
+    let faceLandmarker = null;
+    let latestLandmarks = null;
+    let lastDetectTs = -1;
+
+    // Presence & Live Biometric Telemetry
+    const presence = {
+      facePresent: false,
+      enteredAt: 0,
+      absentSince: Date.now(),
+      lastProactiveAt: 0,
+      lastInteractionAt: Date.now(),
+      quietUntil: 0,
+      lookingDirect: true,
+      headTiltDeg: 0,
+      energyScore: 82,
+      vibeLabel: 'SHARP',
+      lastHudUpdateTs: 0,
+      hasGreetedVisit: false
+    };
+
+    // Fill-light & Routine Timer
+    const LIGHT_MODES = ['off', 'warm', 'daylight', 'studio'];
+    let lightModeIdx = 0;
+    const routineTimer = { active: false, label: 'BRUSHING', durationMs: 120000, endAt: 0 };
+
+    // Live FX & Emojis
+    let activeAnim = null;
+    const emojiParticles = [];
+    const fxParticles = [];
+    let matrixCols = [];
+
+    // Voice Engine State (Dual-Mode: Gemini Live WebSocket + Seamless Fast Fallback)
+    let voiceMode = 'connecting'; // 'live' | 'fast' | 'connecting'
+    let liveSessionPromise = null;
+    let liveSession = null;
+    let liveConnected = false;
+    let liveMicMuted = false;
+    let liveMicStream = null;
+    let inputAudioContext = null;
+    let outputAudioContext = null;
+    let outputGainNode = null;
+    let recorderWorkletNode = null;
+    let micSourceNode = null;
+    let micMuteSink = null;
+    let workletModuleUrl = null;
+    let videoStreamInterval = null;
+    const liveVideoCanvas = document.createElement('canvas');
+    const liveVideoCtx = liveVideoCanvas.getContext('2d');
+    const activeAudioSources = new Set();
+    let nextStartTime = 0;
+
+    // Fast Fallback Voice & REST State
+    let recognition = null;
+    let sttActive = false;
+    let sttPausedForTTS = false;
+    let currentSpokenNormalized = '';
+    let activeAbortCtrl = null;
+    let ttsSeq = 0;
+    const chatHistory = [];
+
+    let currentInputTranscript = '';
+    let currentOutputTranscript = '';
+    let lastSpokenText = '';
+    let isThinkingAI = false;
+    let isSpeakingTTS = false;
+    let audioCtx = null;
+
+    // Video Recording State
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recMicStream = null;
+    let recStartTs = 0;
+    let recPausedMs = 0;
+    let recPauseStartedAt = 0;
+    let recTimerInterval = null;
+    let isRecordingVideo = false;
+    let isRecordingPaused = false;
+    const sessionClips = [];
+    let latestClip = null;
+
+    // -------------------------------------------------------------------------
+    // 2. CLOCK & UI SYNC HELPERS
+    // -------------------------------------------------------------------------
+    function updateClocks() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+      el.clockTime.textContent = timeStr;
+      el.clockDate.textContent = dateStr;
+      el.standbyClock.textContent = timeStr;
+      el.standbyDate.textContent = dateStr;
+
+      if (routineTimer.active) {
+        const rem = Math.max(0, routineTimer.endAt - Date.now());
+        const sec = Math.ceil(rem / 1000);
+        const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+        const ss = String(sec % 60).padStart(2, '0');
+        el.routineChip.textContent = `${mm}:${ss} ${routineTimer.label}`;
+        if (rem <= 0) stopRoutineTimer(true);
+      }
+    }
+    updateClocks();
+    setInterval(updateClocks, 1000);
+
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      el.mirrorCanvas.width = Math.round(w * dpr);
+      el.mirrorCanvas.height = Math.round(h * dpr);
+      el.fxCanvas.width = Math.round(w * dpr);
+      el.fxCanvas.height = Math.round(h * dpr);
+      isoCanvas.width = el.mirrorCanvas.width;
+      isoCanvas.height = el.mirrorCanvas.height;
+      mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      isoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeCanvases();
+    window.addEventListener('resize', resizeCanvases);
+
+    function syncSpeakerUI() {
+      el.speakerIcon.textContent = cfg.ttsEnabled ? '🔊' : '🔇';
+      el.speakerLabel.textContent = cfg.ttsEnabled ? 'ON' : 'OFF';
+      el.speakerQuickBtn.classList.toggle('glass-active', cfg.ttsEnabled);
+      if (outputGainNode && outputAudioContext) {
+        outputGainNode.gain.setTargetAtTime(cfg.ttsEnabled ? 1.0 : 0.0, outputAudioContext.currentTime, 0.02);
+      }
+    }
+
+    function setLiveVoiceStatus(state, label) {
+      el.liveVoiceLabel.textContent = label;
+      el.liveVoiceDot.className = 'w-1.5 h-1.5 rounded-full ' + (
+        state === 'live'     ? 'bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse' :
+        state === 'speaking' ? 'bg-sky-400 shadow-[0_0_10px_#38bdf8] animate-ping' :
+        state === 'muted'    ? 'bg-zinc-400' :
+        state === 'error'    ? 'bg-rose-400' :
+                               'bg-amber-400 animate-pulse'
+      );
+      el.liveVoicePill.classList.toggle('glass-active', state === 'live' || state === 'speaking');
+    }
+
+    function setLanguageMode(mode, notifyLive = false) {
+      if (!LANG_CYCLE.includes(mode)) mode = 'auto';
+      cfg.langMode = mode;
+      saveCfg();
+      el.langCycleBtn.textContent = LANG_BADGE[mode] || 'AUTO';
+      document.querySelectorAll('.launch-lang-btn').forEach(btn => {
+        const on = btn.dataset.launchLang === mode;
+        btn.classList.toggle('glass-active', on);
+        btn.classList.toggle('glass', !on);
+      });
+
+      if (recognition) {
+        recognition.lang = mode === 'auto' ? 'en-IN' : mode;
+        if (sttActive) {
+          try { recognition.stop(); } catch {}
+        }
+      }
+
+      if (notifyLive && liveSessionPromise && liveConnected) {
+        const targetLangName =
+          mode === 'te-IN' ? 'natural conversational Telugu' :
+          mode === 'hi-IN' ? 'natural conversational Hindi' :
+          mode === 'mr-IN' ? 'natural conversational Marathi' :
+          mode === 'en-IN' ? 'natural Indian English' :
+          'whatever language I speak (English, Telugu, Hindi, or Marathi)';
+        sendRealtimeText(`[Language preference updated: from now on reply in ${targetLangName}. Acknowledge briefly in 3 words.]`);
+      }
+    }
+
+    function setSeriousMode(enabled, notifyLive = false) {
+      cfg.seriousMode = Boolean(enabled);
+      saveCfg();
+      document.body.classList.toggle('serious-mode', cfg.seriousMode);
+      el.seriousChip.classList.toggle('hidden', !cfg.seriousMode);
+      el.telemetryBar.classList.toggle('hidden', cfg.seriousMode || !cfg.jarvisHud);
+      el.seriousBtnTitle.textContent = cfg.seriousMode ? 'Serious Mode: On' : 'Serious Mode';
+      if (cfg.seriousMode) {
+        activeAnim = null;
+        emojiParticles.length = 0;
+        fxParticles.length = 0;
+      }
+      if (notifyLive && liveSessionPromise && liveConnected) {
+        sendRealtimeText(cfg.seriousMode
+          ? '[System update: SERIOUS MODE is ON. Be deeply calm, grounded, zero jokes, zero emojis.]'
+          : '[System update: SERIOUS MODE is OFF. Return to upbeat, energetic JARVIS best-friend vibe.]'
+        );
+      }
+    }
+
+    function applyScreenState() {
+      if (isAwake) {
+        el.standbyOverlay.classList.add('hidden');
+        el.hudLayer.classList.remove('hidden');
+      } else {
+        el.hudLayer.classList.add('hidden');
+        el.standbyOverlay.classList.remove('hidden');
+      }
+      el.glassBtnTitle.textContent = cfg.glassMode ? 'Hardware Glass: On' : 'Hardware Glass Mode';
+    }
+
+    function syncMirrorUI() {
+      document.body.classList.toggle('iso-white-active', isoWhiteEnabled);
+      el.zoomToggleBtn.classList.toggle('glass-active', zoomEnabled);
+      el.isoWhiteBtn.classList.toggle('glass-active', isoWhiteEnabled);
+      el.zoomSlider.value = String(targetZoomLevel.toFixed(1));
+      el.zoomVal.textContent = `${targetZoomLevel.toFixed(1)}x`;
+      el.featherSlider.value = String(isoFeatherPx);
+      el.featherVal.textContent = `${isoFeatherPx}px`;
+
+      document.querySelectorAll('.target-btn').forEach(btn => {
+        const on = btn.dataset.target === activeTarget;
+        btn.classList.toggle('glass-active', on);
+        btn.classList.toggle('glass', !on);
+      });
+
+      const showChip = activeTarget !== 'full' || zoomEnabled || isoWhiteEnabled;
+      el.modeChip.classList.toggle('hidden', !showChip);
+      if (showChip) {
+        const parts = [TARGET_LABELS[activeTarget] || 'FULL'];
+        if (zoomEnabled && targetZoomLevel > 1.05) parts.push(`${targetZoomLevel.toFixed(1)}X`);
+        if (isoWhiteEnabled) parts.push('ISO WHITE');
+        el.modeChip.textContent = parts.join(' · ');
+      }
+    }
+
+    function applyFillLight(modeName) {
+      const idx = LIGHT_MODES.indexOf(modeName);
+      if (idx >= 0) lightModeIdx = idx;
+      const mode = LIGHT_MODES[lightModeIdx];
+      el.fillLightFrame.className = '';
+      if (mode !== 'off') el.fillLightFrame.classList.add(`light-${mode}`);
+      el.fillLightBtn.classList.toggle('glass-active', mode !== 'off');
+    }
+
+    function startRoutineTimer(label = 'BRUSHING', durationSec = 120) {
+      routineTimer.active = true;
+      routineTimer.label = label.toUpperCase();
+      routineTimer.durationMs = durationSec * 1000;
+      routineTimer.endAt = Date.now() + routineTimer.durationMs;
+      el.routineChip.classList.remove('hidden');
+      updateClocks();
+      playChime('wake');
+    }
+
+    function stopRoutineTimer(completed = false) {
+      routineTimer.active = false;
+      el.routineChip.classList.add('hidden');
+      if (completed) {
+        playChime('wake');
+        if (!cfg.seriousMode) {
+          setAnimation('confetti');
+          spawnEmojis(['✨', '🔥', '😎'], 10);
+        }
+        askBuddy(`[Timer finished: Celebrate ${cfg.userName} finishing their 2-minute routine in 1 super crisp energetic sentence!]`);
+      }
+    }
+
+    function showCaption(text) {
+      el.captionText.textContent = text;
+      el.captionBubble.classList.remove('hidden');
+    }
+
+    function showInterim(text) {
+      if (!text) {
+        el.awakeInterim.classList.add('hidden');
+        el.standbyInterim.classList.add('hidden');
+        return;
+      }
+      if (isAwake) {
+        el.awakeInterim.firstElementChild.textContent = `“${text}”`;
+        el.awakeInterim.classList.remove('hidden');
+      } else {
+        el.standbyInterim.textContent = `“${text}”`;
+        el.standbyInterim.classList.remove('hidden');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. AUDIO HELPERS + REAL-TIME GEMINI LIVE ENGINE (FULL-DUPLEX BARGE-IN)
+    // -------------------------------------------------------------------------
+    const RECORDER_WORKLET_CODE = `
+      class RecorderProcessor extends AudioWorkletProcessor {
+        process(inputs) {
+          const input = inputs[0];
+          if (input && input.length > 0 && input[0] && input[0].length > 0) {
+            this.port.postMessage(new Float32Array(input[0]));
+          }
+          return true;
+        }
+      }
+      registerProcessor('recorder-processor', RecorderProcessor);
+    `;
+
+    function encodeBytesToBase64(bytes) {
+      let binary = '';
+      const len = bytes.byteLength;
+      for (let i = 0; i < len; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+
+    function decodeBase64ToBytes(base64) {
+      const binaryString = atob(base64);
+      const len = binaryString.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    // Resample any browser mic sampleRate (e.g. 48kHz / 44.1kHz) cleanly to 16kHz
+    function downsampleTo16k(float32Data, inSampleRate) {
+      if (!inSampleRate || inSampleRate === 16000) return float32Data;
+      const ratio = inSampleRate / 16000;
+      const newLen = Math.max(1, Math.round(float32Data.length / ratio));
+      const result = new Float32Array(newLen);
+      for (let i = 0; i < newLen; i++) {
+        const srcIdx = i * ratio;
+        const idx0 = Math.floor(srcIdx);
+        const idx1 = Math.min(float32Data.length - 1, idx0 + 1);
+        const frac = srcIdx - idx0;
+        result[i] = float32Data[idx0] * (1 - frac) + float32Data[idx1] * frac;
+      }
+      return result;
+    }
+
+    function createPcm16Blob(float32Data, inSampleRate) {
+      const resampled = downsampleTo16k(float32Data, inSampleRate);
+      const int16 = new Int16Array(resampled.length);
+      for (let i = 0; i < resampled.length; i++) {
+        const s = Math.max(-1, Math.min(1, resampled[i]));
+        int16[i] = s < 0 ? s * 32768 : s * 32767;
+      }
+      return {
+        data: encodeBytesToBase64(new Uint8Array(int16.buffer)),
+        mimeType: 'audio/pcm;rate=16000'
+      };
+    }
+
+    async function decodePcm24kAudioData(data, ctx, sampleRate = 24000, numChannels = 1) {
+      const dataInt16 = new Int16Array(data.buffer, data.byteOffset, Math.floor(data.byteLength / 2));
+      const frameCount = Math.floor(dataInt16.length / numChannels);
+      const buffer = ctx.createBuffer(numChannels, frameCount, sampleRate);
+      for (let channel = 0; channel < numChannels; channel++) {
+        const channelData = buffer.getChannelData(channel);
+        for (let i = 0; i < frameCount; i++) {
+          channelData[i] = dataInt16[i * numChannels + channel] / 32768.0;
+        }
+      }
+      return buffer;
+    }
+
+    function pcm16ToWavBlobUrl(pcmBytes, sampleRate = 24000) {
+      const numChannels = 1;
+      const bitsPerSample = 16;
+      const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+      const blockAlign = numChannels * (bitsPerSample / 8);
+      const dataSize = pcmBytes.byteLength;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, byteRate, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, bitsPerSample, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+      new Uint8Array(buffer, 44).set(pcmBytes);
+      return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = typeof reader.result === 'string' ? reader.result : '';
+          resolve(res.split(',')[1] || '');
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function ensureAudioContext() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function ensureLiveAudioContexts() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) throw new Error('Web Audio API not supported.');
+      if (!inputAudioContext || inputAudioContext.state === 'closed') {
+        try {
+          inputAudioContext = new AC({ sampleRate: 16000 });
+        } catch {
+          inputAudioContext = new AC();
+        }
+      }
+      if (!outputAudioContext || outputAudioContext.state === 'closed') {
+        outputAudioContext = new AC();
+        outputGainNode = outputAudioContext.createGain();
+        outputGainNode.gain.value = cfg.ttsEnabled ? 1.0 : 0.0;
+        outputGainNode.connect(outputAudioContext.destination);
+      }
+      if (inputAudioContext.state === 'suspended') inputAudioContext.resume().catch(() => {});
+      if (outputAudioContext.state === 'suspended') outputAudioContext.resume().catch(() => {});
+    }
+
+    function unlockAllAudioEngines() {
+      try {
+        const ctx = ensureAudioContext();
+        if (ctx) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          gain.gain.value = 0.0001;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.02);
+        }
+      } catch {}
+      try { ensureLiveAudioContexts(); } catch {}
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+      } catch {}
+    }
+
+    function playChime(type = 'wake') {
+      try {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const freqs =
+          type === 'wake' ? [523.25, 659.25, 783.99] :
+          type === 'rec'  ? [660, 880] :
+          type === 'interrupt' ? [440, 330] : [587.33, 440];
+
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.06);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.06, now + idx * 0.06 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.06 + 0.18);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.06);
+          osc.stop(now + idx * 0.06 + 0.2);
+        });
+      } catch {}
+    }
+
+    function setSpeakingUI(speaking) {
+      isSpeakingTTS = speaking;
+      el.micBtn.classList.toggle('mic-speaking', speaking);
+      const isListening = (liveConnected && !liveMicMuted && !speaking) || (voiceMode === 'fast' && sttActive && !speaking);
+      el.micBtn.classList.toggle('mic-listening', isListening);
+      el.voiceEq.classList.toggle('hidden', !speaking);
+      el.voiceEq.classList.toggle('flex', speaking);
+
+      if (liveConnected) {
+        setLiveVoiceStatus(
+          liveMicMuted ? 'muted' : (speaking ? 'speaking' : 'live'),
+          liveMicMuted ? 'MIC MUTED' : (speaking ? 'SPEAKING' : 'LIVE VOICE')
+        );
+      } else if (voiceMode === 'fast') {
+        setLiveVoiceStatus(
+          speaking ? 'speaking' : (liveMicMuted ? 'muted' : 'live'),
+          speaking ? 'SPEAKING' : (liveMicMuted ? 'MIC MUTED' : 'FAST VOICE')
+        );
+      }
+    }
+
+    function stopAllScheduledPlayback() {
+      ttsSeq++;
+      for (const src of activeAudioSources.values()) {
+        try { src.stop(); } catch {}
+        activeAudioSources.delete(src);
+      }
+      nextStartTime = 0;
+
+      try {
+        el.ttsAudioEl.pause();
+        el.ttsAudioEl.currentTime = 0;
+      } catch {}
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch {}
+      setSpeakingUI(false);
+    }
+
+    function interruptBuddy(withChime = false) {
+      if (activeAbortCtrl) {
+        try { activeAbortCtrl.abort(); } catch {}
+        activeAbortCtrl = null;
+      }
+      isThinkingAI = false;
+      stopAllScheduledPlayback();
+      if (withChime) playChime('interrupt');
+    }
+
+    // Live API Tool Declarations
+    const LIVE_TOOL_DECLARATIONS = [
+      {
+        name: 'controlMirrorOptics',
+        description: 'Zoom into or isolate any facial feature on the live mirror (including pure white ISO background mode) or switch camera.',
+        parameters: {
+          type: Type.OBJECT,
+          properties: {
+            target: { type: Type.STRING, description: 'full, left_eye, right_eye, eyes, nose, forehead, left_ear, right_ear, or lips.' },
+            zoom: { type: Type.NUMBER, description: 'Zoom magnification from 1.0 to 5.0.' },
+            isoWhite: { type: Type.BOOLEAN, description: 'True to turn the entire background pure studio white while keeping only the target feature in live color.' },
+            camera: { type: Type.STRING, description: 'user (front), environment (back), or flip.' }
+          }
+        }
+      },
+      {
+        name: 'triggerMirrorFX',
+        description: 'Display live floating emojis or holographic animations on the mirror screen while talking.',
+        parameters: {
+          type: Type.OBJECT,
+          properties: {
+            anim: { type: Type.STRING, description: 'boost, jarvis, scan, aura, sparkles, hype, matrix, confetti, or clear.' },
+            emojis: { type: Type.ARRAY, items: { type: Type.STRING }, description: '1 to 4 emojis to float live across the mirror screen.' }
+          }
+        }
+      },
+      {
+        name: 'controlMirrorUtilities',
+        description: 'Control live video recording, vanity fill-light, 2-minute routine timer, serious mode, language mode, or mirror standby sleep.',
+        parameters: {
+          type: Type.OBJECT,
+          properties: {
+            record: { type: Type.STRING, description: 'start, stop, pause, or resume video recording.' },
+            light: { type: Type.STRING, description: 'off, warm, daylight, or studio.' },
+            routine: { type: Type.STRING, description: 'BRUSHING to start 2-min routine ring, or stop.' },
+            serious: { type: Type.BOOLEAN, description: 'Enable or disable calm Serious Mode.' },
+            lang: { type: Type.STRING, description: 'auto, en-IN, te-IN, hi-IN, or mr-IN.' },
+            sleep: { type: Type.BOOLEAN, description: 'True to put the mirror into standby sleep.' }
+          }
+        }
+      },
+      {
+        name: 'saveUserNote',
+        description: 'Save a persistent personal rule, long-term memory about the user, or a sticky reminder for their next mirror visit.',
+        parameters: {
+          type: Type.OBJECT,
+          properties: {
+            addRule: { type: Type.STRING, description: 'A strict non-negotiable personal guideline.' },
+            remember: { type: Type.STRING, description: 'A short personal fact to remember.' },
+            remind: { type: Type.STRING, description: 'A reminder to tell the user next time they step up to the mirror.' }
+          }
+        }
+      }
+    ];
+
+    function buildSystemInstruction(forRestMode = false) {
+      const rulesBlock = cfg.rules.length
+        ? cfg.rules.map((r, i) => `${i + 1}. ${r}`).join('\n')
+        : '1. Be honest, loyal, and concise.';
+      const memBlock = cfg.memories.length
+        ? cfg.memories.map(m => `- ${m}`).join('\n')
+        : '- No saved memories yet.';
+
+      const langDirective =
+        cfg.langMode === 'te-IN' ? 'Speak in natural, warm, conversational Telugu (తెలుగు).'
+        : cfg.langMode === 'hi-IN' ? 'Speak in natural, expressive conversational Hindi (हिन्दी).'
+        : cfg.langMode === 'mr-IN' ? 'Speak in natural, warm conversational Marathi (मराठी).'
+        : cfg.langMode === 'en-IN' ? 'Speak in crisp, energetic Indian English.'
+        : 'AUTO-MIRROR LANGUAGE: Instantly speak in the exact language the user uses — English, Telugu (తెలుగు), Hindi (हिन्दी), Marathi (मराठी), Tenglish, or Hinglish — with native fluency.';
+
+      const toneDirective = cfg.seriousMode
+        ? 'SERIOUS MODE IS ACTIVE: Drop ALL jokes, slang, and FX. Be deeply calm, grounded, sincere, and direct.'
+        : 'PERSONALITY (JARVIS + COOLEST BEST FRIEND): You are an electrifying, super-fast, cheering-up voice companion combining Iron Man\'s JARVIS (omniscient, sharp, always ahead) with the most loyal best friend in the world. Keep conversation snappy, alive, and effortless — 1 to 2 short spoken sentences max per turn so the user can interrupt or jump in anytime like a real human conversation! Never monologue. If interrupted with a new thought, drop your old point immediately and roll with what they just said!';
+
+      const parts = [
+        `You are BUDDY — ${cfg.userName}'s real-time AI Mirror OS. You can SEE ${cfg.userName} live through the mirror camera and HEAR them continuously.`,
+        `NON-NEGOTIABLE USER RULES:\n${rulesBlock}`,
+        `SAVED MEMORIES ABOUT ${cfg.userName.toUpperCase()}:\n${memBlock}`,
+        `LIVE TELEMETRY: FacePresent=${presence.facePresent}, Energy=${presence.energyScore}% (${presence.vibeLabel}), EyeContact=${presence.lookingDirect ? 'Direct' : 'Glancing'}, LocalTime=${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.`,
+        `LANGUAGE: ${langDirective}`,
+        toneDirective
+      ];
+
+      if (forRestMode) {
+        parts.push(
+          `LIVE MIRROR CONTROL: Append ONE hidden tag at the very end when useful: <<CMD:{"target":"full|left_eye|right_eye|eyes|nose|forehead|left_ear|right_ear|lips","zoom":1.0-5.0,"zoomDelta":0.7,"camera":"user|environment|flip","record":"start|stop|pause|resume","isoWhite":true|false,"light":"off|warm|daylight|studio","routine":"BRUSHING|stop","serious":true|false,"lang":"auto|en-IN|te-IN|hi-IN|mr-IN","remember":"short fact","remind":"reminder for next visit","addRule":"strict rule","emojis":["🔥","⚡"],"anim":"boost|jarvis|scan|aura|sparkles|hype|matrix|confetti|clear"}>>. Never emit emojis/anim if seriousMode is true.`
+        );
+      } else {
+        parts.push(
+          `REAL-TIME TOOLS: Call controlMirrorOptics, triggerMirrorFX, controlMirrorUtilities, or saveUserNote immediately whenever ${cfg.userName} asks to zoom in on an eye/nose/forehead/ear, isolate with a white background (isoWhite), add live emojis/animations, record/stop a video, flip camera, turn on studio lights, start a brushing timer, or save a rule/reminder.`
+        );
+      }
+
+      return parts.join('\n\n');
+    }
+
+    function sendRealtimeText(text) {
+      if (!liveSessionPromise || !liveConnected || !text) return;
+      presence.lastInteractionAt = Date.now();
+      isThinkingAI = true;
+      liveSessionPromise.then((session) => {
+        try { session.sendRealtimeInput({ text }); } catch {}
+      });
+    }
+
+    function stopLiveVideoStream() {
+      if (videoStreamInterval) {
+        clearInterval(videoStreamInterval);
+        videoStreamInterval = null;
+      }
+    }
+
+    function startLiveVideoStream(sessionPromise) {
+      stopLiveVideoStream();
+      videoStreamInterval = window.setInterval(() => {
+        if (!liveConnected || !cfg.alwaysVision || demoStudioMode || !isAwake) return;
+        if (!el.liveCam || el.liveCam.readyState < 2 || !el.liveCam.videoWidth) return;
+        try {
+          const targetW = 320;
+          const targetH = Math.round((el.liveCam.videoHeight / el.liveCam.videoWidth) * targetW) || 240;
+          if (liveVideoCanvas.width !== targetW || liveVideoCanvas.height !== targetH) {
+            liveVideoCanvas.width = targetW;
+            liveVideoCanvas.height = targetH;
+          }
+          liveVideoCtx.drawImage(el.liveCam, 0, 0, targetW, targetH);
+          liveVideoCanvas.toBlob(
+            async (blob) => {
+              if (!blob || !liveConnected) return;
+              const base64Data = await blobToBase64(blob);
+              if (!base64Data) return;
+              sessionPromise.then((session) => {
+                try {
+                  session.sendRealtimeInput({
+                    video: { data: base64Data, mimeType: 'image/jpeg' }
+                  });
+                } catch {}
+              });
+            },
+            'image/jpeg',
+            0.55
+          );
+        } catch {}
+      }, 1200);
+    }
+
+    async function closeLiveSession() {
+      liveConnected = false;
+      stopLiveVideoStream();
+      stopAllScheduledPlayback();
+
+      if (recorderWorkletNode) {
+        try { recorderWorkletNode.port.onmessage = null; recorderWorkletNode.disconnect(); } catch {}
+        recorderWorkletNode = null;
+      }
+      if (micSourceNode) {
+        try { micSourceNode.disconnect(); } catch {}
+        micSourceNode = null;
+      }
+      if (micMuteSink) {
+        try { micMuteSink.disconnect(); } catch {}
+        micMuteSink = null;
+      }
+      if (liveSession) {
+        try { liveSession.close(); } catch {}
+        liveSession = null;
+      }
+      liveSessionPromise = null;
+      el.micBtn.classList.remove('mic-listening', 'mic-speaking');
+    }
+
+    async function connectLiveSession(welcomeOnConnect = false) {
+      await closeLiveSession();
+      stopFallbackSpeech();
+      setLiveVoiceStatus('connecting', 'LINKING');
+
+      const apiKey = (cfg.customApiKey || '').trim();
+      // If no explicit browser key is set, check if Live WS can open; if SDK rejects empty key, switch cleanly to Fast Voice Mode
+      if (!apiKey) {
+        activateFastVoiceMode(welcomeOnConnect);
+        return;
+      }
+
+      try {
+        ensureLiveAudioContexts();
+
+        if (!liveMicStream || liveMicStream.getAudioTracks().every(t => t.readyState === 'ended')) {
+          liveMicStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: 1,
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true
+            }
+          });
+        }
+
+        if (!workletModuleUrl) {
+          const blob = new Blob([RECORDER_WORKLET_CODE], { type: 'application/javascript' });
+          workletModuleUrl = URL.createObjectURL(blob);
+        }
+        try {
+          await inputAudioContext.audioWorklet.addModule(workletModuleUrl);
+        } catch {}
+
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: { apiVersion: 'v1beta' }
+        });
+
+        let openedSuccessfully = false;
+
+        const sessionPromise = ai.live.connect({
+          model: 'gemini-3.1-flash-live-preview',
+          callbacks: {
+            onopen: () => {
+              openedSuccessfully = true;
+              liveConnected = true;
+              voiceMode = 'live';
+              setLiveVoiceStatus(liveMicMuted ? 'muted' : 'live', liveMicMuted ? 'MIC MUTED' : 'LIVE VOICE');
+              if (!liveMicMuted) el.micBtn.classList.add('mic-listening');
+
+              micSourceNode = inputAudioContext.createMediaStreamSource(liveMicStream);
+              recorderWorkletNode = new AudioWorkletNode(inputAudioContext, 'recorder-processor');
+              micMuteSink = inputAudioContext.createGain();
+              micMuteSink.gain.value = 0;
+
+              recorderWorkletNode.port.onmessage = (event) => {
+                if (!liveConnected || liveMicMuted) return;
+                if (!cfg.bargeInEnabled && isSpeakingTTS) return;
+                const pcmBlob = createPcm16Blob(event.data, inputAudioContext.sampleRate);
+                sessionPromise.then((session) => {
+                  try { session.sendRealtimeInput({ audio: pcmBlob }); } catch {}
+                });
+              };
+
+              micSourceNode.connect(recorderWorkletNode);
+              recorderWorkletNode.connect(micMuteSink);
+              micMuteSink.connect(inputAudioContext.destination);
+
+              startLiveVideoStream(sessionPromise);
+
+              if (welcomeOnConnect) {
+                const greetCue =
+                  cfg.langMode === 'te-IN' ? `Greet ${cfg.userName} energetically in natural Telugu in 1 crisp sentence — Buddy Core is live!`
+                  : cfg.langMode === 'hi-IN' ? `Greet ${cfg.userName} energetically in natural Hindi in 1 crisp sentence — Buddy Core is live!`
+                  : cfg.langMode === 'mr-IN' ? `Greet ${cfg.userName} energetically in natural Marathi in 1 crisp sentence — Buddy Core is live!`
+                  : `Greet ${cfg.userName} energetically like JARVIS + their coolest best friend in 1 crisp sentence — Buddy Core is online!`;
+                sessionPromise.then((session) => {
+                  try { session.sendRealtimeInput({ text: `[${greetCue}]` }); } catch {}
+                });
+              }
+            },
+
+            onmessage: async (message) => {
+              if (message.serverContent?.interrupted) {
+                stopAllScheduledPlayback();
+                currentOutputTranscript = '';
+                isThinkingAI = false;
+                showInterim('Listening...');
+              }
+
+              if (message.toolCall?.functionCalls?.length) {
+                const responses = [];
+                for (const fc of message.toolCall.functionCalls) {
+                  let resultText = 'ok';
+                  try {
+                    const args = fc.args || {};
+                    if (fc.name === 'controlMirrorUtilities' && args.sleep) {
+                      isAwake = false;
+                      applyScreenState();
+                      interruptBuddy(false);
+                    }
+                    applyMirrorCommand(args);
+                  } catch (toolErr) {
+                    resultText = `error: ${toolErr.message}`;
+                  }
+                  responses.push({
+                    id: fc.id,
+                    name: fc.name,
+                    response: { result: resultText }
+                  });
+                }
+                sessionPromise.then((session) => {
+                  try { session.sendToolResponse({ functionResponses: responses }); } catch {}
+                });
+              }
+
+              if (message.serverContent?.inputTranscription?.text) {
+                currentInputTranscript += message.serverContent.inputTranscription.text;
+                presence.lastInteractionAt = Date.now();
+                showInterim(currentInputTranscript.trim());
+
+                if (!isAwake && /\b(wake\s*up|buddy|vishu|jarvis|hello)\b/i.test(currentInputTranscript)) {
+                  isAwake = true;
+                  applyScreenState();
+                  playChime('wake');
+                }
+              }
+
+              if (message.serverContent?.outputTranscription?.text) {
+                isThinkingAI = false;
+                currentOutputTranscript += message.serverContent.outputTranscription.text;
+                const cleanOut = currentOutputTranscript.trim();
+                if (cleanOut) {
+                  lastSpokenText = cleanOut;
+                  showCaption(cleanOut);
+                }
+              }
+
+              if (message.serverContent?.turnComplete) {
+                isThinkingAI = false;
+                if (currentInputTranscript.trim()) {
+                  const local = parseInstantLocalCommand(currentInputTranscript.trim());
+                  if (local.touched) applyMirrorCommand(local.cmd);
+                }
+                currentInputTranscript = '';
+                currentOutputTranscript = '';
+                showInterim('');
+              }
+
+              const parts = message.serverContent?.modelTurn?.parts || [];
+              for (const part of parts) {
+                const b64Audio = part?.inlineData?.data;
+                if (b64Audio) {
+                  isThinkingAI = false;
+                  if (outputAudioContext.state === 'suspended') {
+                    await outputAudioContext.resume().catch(() => {});
+                  }
+                  const audioBuffer = await decodePcm24kAudioData(
+                    decodeBase64ToBytes(b64Audio),
+                    outputAudioContext,
+                    24000,
+                    1
+                  );
+                  const src = outputAudioContext.createBufferSource();
+                  src.buffer = audioBuffer;
+                  src.connect(outputGainNode);
+
+                  nextStartTime = Math.max(nextStartTime, outputAudioContext.currentTime);
+                  src.start(nextStartTime);
+                  nextStartTime += audioBuffer.duration;
+
+                  activeAudioSources.add(src);
+                  setSpeakingUI(true);
+
+                  src.addEventListener('ended', () => {
+                    activeAudioSources.delete(src);
+                    if (activeAudioSources.size === 0) setSpeakingUI(false);
+                  });
+                }
+              }
+            },
+
+            onerror: () => {
+              if (!openedSuccessfully) {
+                activateFastVoiceMode(welcomeOnConnect);
+              } else {
+                setLiveVoiceStatus('error', 'RECONNECT');
+              }
+            },
+
+            onclose: () => {
+              liveConnected = false;
+              stopLiveVideoStream();
+              el.micBtn.classList.remove('mic-listening', 'mic-speaking');
+              if (!openedSuccessfully) {
+                activateFastVoiceMode(welcomeOnConnect);
+              } else {
+                setLiveVoiceStatus('error', 'OFFLINE · TAP');
+              }
+            }
+          },
+          config: {
+            responseModalities: [Modality.AUDIO],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: cfg.voiceName || 'Puck' }
+              }
+            },
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
+            tools: [{ functionDeclarations: LIVE_TOOL_DECLARATIONS }],
+            systemInstruction: buildSystemInstruction(false)
+          }
+        });
+
+        liveSessionPromise = sessionPromise;
+        liveSession = await sessionPromise;
+      } catch {
+        activateFastVoiceMode(welcomeOnConnect);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. SEAMLESS FAST VOICE FALLBACK (CONTINUOUS BARGE-IN + NEURAL SPEAKER)
+    // -------------------------------------------------------------------------
+    function detectScriptLang(text) {
+      if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
+      if (/[\u0900-\u097F]/.test(text)) return cfg.langMode === 'mr-IN' ? 'mr-IN' : 'hi-IN';
+      return cfg.langMode === 'auto' ? 'en-IN' : cfg.langMode;
+    }
+
+    function speakBrowserFallback(text, langCode, seq) {
+      if (!('speechSynthesis' in window) || seq !== ttsSeq) {
+        setSpeakingUI(false);
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = langCode;
+        utt.rate = 1.06;
+        const voices = window.speechSynthesis.getVoices() || [];
+        const match =
+          voices.find(v => v.lang.toLowerCase() === langCode.toLowerCase()) ||
+          voices.find(v => v.lang.toLowerCase().startsWith(langCode.slice(0, 2).toLowerCase())) ||
+          voices.find(v => v.lang.toLowerCase().includes('in'));
+        if (match) utt.voice = match;
+        utt.onstart = () => setSpeakingUI(true);
+        utt.onend = () => { if (seq === ttsSeq) setSpeakingUI(false); };
+        utt.onerror = () => { if (seq === ttsSeq) setSpeakingUI(false); };
+        setSpeakingUI(true);
+        window.speechSynthesis.speak(utt);
+      } catch {
+        setSpeakingUI(false);
+      }
+    }
+
+    async function speakFastVoice(text, forcedLang = null) {
+      if (!cfg.ttsEnabled || !text) return;
+      stopAllScheduledPlayback();
+      const seq = ++ttsSeq;
+      const clean = String(text).replace(/[*_`#]/g, '').trim();
+      if (!clean) return;
+
+      lastSpokenText = clean;
+      currentSpokenNormalized = clean.toLowerCase();
+      const langCode = forcedLang || detectScriptLang(clean);
+      setSpeakingUI(true);
+
+      // Try Gemini Neural TTS first for loud crystal-clear Telugu / Hindi / Marathi / English
+      try {
+        const apiKey = (cfg.customApiKey || '').trim();
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: clean }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: cfg.voiceName || 'Puck' }
+                }
+              }
+            }
+          })
+        });
+
+        if (seq !== ttsSeq) return;
+
+        if (res.ok) {
+          const data = await res.json();
+          const b64 = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+          if (b64 && seq === ttsSeq) {
+            const pcmBytes = decodeBase64ToBytes(b64);
+            const wavUrl = pcm16ToWavBlobUrl(pcmBytes, 24000);
+            el.ttsAudioEl.src = wavUrl;
+            el.ttsAudioEl.onended = () => {
+              URL.revokeObjectURL(wavUrl);
+              if (seq === ttsSeq) setSpeakingUI(false);
+            };
+            el.ttsAudioEl.onerror = () => {
+              URL.revokeObjectURL(wavUrl);
+              if (seq === ttsSeq) speakBrowserFallback(clean, langCode, seq);
+            };
+            await el.ttsAudioEl.play();
+            return;
+          }
+        }
+      } catch {}
+
+      if (seq === ttsSeq) {
+        speakBrowserFallback(clean, langCode, seq);
+      }
+    }
+
+    function captureMirrorSnapshotBase64() {
+      try {
+        if (demoStudioMode || !el.liveCam.videoWidth) return null;
+        const snap = document.createElement('canvas');
+        snap.width = 480;
+        snap.height = Math.round((el.liveCam.videoHeight / el.liveCam.videoWidth) * 480) || 360;
+        const sctx = snap.getContext('2d');
+        sctx.drawImage(el.liveCam, 0, 0, snap.width, snap.height);
+        return snap.toDataURL('image/jpeg', 0.72).split(',')[1];
+      } catch {
+        return null;
+      }
+    }
+
+    async function askBuddyREST(userText, includeVision = cfg.alwaysVision) {
+      // Abort any previous in-flight request immediately if user interrupted with a new thought
+      if (activeAbortCtrl) {
+        try { activeAbortCtrl.abort(); } catch {}
+      }
+      activeAbortCtrl = new AbortController();
+      const ctrl = activeAbortCtrl;
+      isThinkingAI = true;
+      presence.lastInteractionAt = Date.now();
+      showCaption('Thinking...');
+
+      try {
+        const apiKey = (cfg.customApiKey || '').trim();
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+        const userParts = [{ text: userText }];
+        if (includeVision) {
+          const imgB64 = captureMirrorSnapshotBase64();
+          if (imgB64) {
+            userParts.push({ inlineData: { mimeType: 'image/jpeg', data: imgB64 } });
+          }
+        }
+
+        const contents = [...chatHistory.slice(-8), { role: 'user', parts: userParts }];
+        const payload = {
+          contents,
+          systemInstruction: { parts: [{ text: buildSystemInstruction(true) }] }
+        };
+
+        let data = null;
+        let delay = 450;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: ctrl.signal
+          });
+          if (res.ok) {
+            data = await res.json();
+            break;
+          }
+          if (attempt === 0) {
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+          } else {
+            throw new Error(`API ${res.status}`);
+          }
+        }
+
+        if (ctrl.signal.aborted) return;
+
+        let rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text || `Locked in and ready, ${cfg.userName}!`;
+        const cmdMatch = rawReply.match(/<<CMD:(\{[\s\S]*?\})>>/);
+        if (cmdMatch) {
+          try {
+            applyMirrorCommand(JSON.parse(cmdMatch[1]));
+          } catch {}
+          rawReply = rawReply.replace(cmdMatch[0], '').trim();
+        }
+
+        chatHistory.push({ role: 'user', parts: [{ text: userText }] });
+        chatHistory.push({ role: 'model', parts: [{ text: rawReply }] });
+
+        showCaption(rawReply);
+        speakFastVoice(rawReply);
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        const fallback = `Right here with you, ${cfg.userName} — add a Gemini API key in Studio Menu for ultra-fast live voice anywhere!`;
+        showCaption(fallback);
+        speakFastVoice(fallback);
+      } finally {
+        if (activeAbortCtrl === ctrl) {
+          activeAbortCtrl = null;
+          isThinkingAI = false;
+        }
+      }
+    }
+
+    function stopFallbackSpeech() {
+      sttPausedForTTS = true;
+      if (recognition) {
+        try { recognition.onend = null; recognition.stop(); } catch {}
+        recognition = null;
+      }
+      sttActive = false;
+    }
+
+    function startFallbackSpeech() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        setLiveVoiceStatus('live', 'TEXT / TAP');
+        return;
+      }
+
+      stopFallbackSpeech();
+      sttPausedForTTS = false;
+
+      recognition = new SR();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = cfg.langMode === 'auto' ? 'en-IN' : cfg.langMode;
+
+      recognition.onstart = () => {
+        sttActive = true;
+        if (!liveMicMuted && !isSpeakingTTS) el.micBtn.classList.add('mic-listening');
+        setLiveVoiceStatus(liveMicMuted ? 'muted' : 'live', liveMicMuted ? 'MIC MUTED' : 'FAST VOICE');
+      };
+
+      recognition.onend = () => {
+        sttActive = false;
+        el.micBtn.classList.remove('mic-listening');
+        if (poweredOn && voiceMode === 'fast' && !liveMicMuted && !sttPausedForTTS) {
+          setTimeout(() => {
+            if (poweredOn && voiceMode === 'fast' && !sttActive && !liveMicMuted && !sttPausedForTTS) {
+              try { recognition.start(); } catch {}
+            }
+          }, 260);
+        }
+      };
+
+      recognition.onerror = () => {
+        sttActive = false;
+      };
+
+      recognition.onresult = (event) => {
+        if (liveMicMuted) return;
+        let interim = '';
+        let finalTranscript = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const chunk = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalTranscript += chunk;
+          else interim += chunk;
+        }
+
+        const spoken = (finalTranscript || interim).trim();
+        if (!spoken) return;
+
+        // Ignore direct self-echo while Buddy is talking
+        if (isSpeakingTTS && currentSpokenNormalized && spoken.length < 18 && currentSpokenNormalized.includes(spoken.toLowerCase())) {
+          return;
+        }
+
+        // Instant mid-sentence barge-in: cut off Buddy immediately when user starts speaking
+        if ((isSpeakingTTS || isThinkingAI) && cfg.bargeInEnabled && spoken.length >= 3) {
+          interruptBuddy(true);
+        }
+
+        showInterim(spoken);
+
+        if (finalTranscript.trim()) {
+          showInterim('');
+          const cleanFinal = finalTranscript.trim();
+
+          if (!isAwake) {
+            if (/\b(wake\s*up|buddy|vishu|jarvis|hello\s*mirror)\b/i.test(cleanFinal)) {
+              isAwake = true;
+              applyScreenState();
+              playChime('wake');
+              const greet = `Wide awake, ${cfg.userName}! What’s the mission?`;
+              showCaption(greet);
+              speakFastVoice(greet);
+            }
+            return;
+          }
+
+          handleUserInput(cleanFinal);
+        }
+      };
+
+      try { recognition.start(); } catch {}
+    }
+
+    function activateFastVoiceMode(welcomeOnConnect = false) {
+      voiceMode = 'fast';
+      liveConnected = false;
+      setLiveVoiceStatus(liveMicMuted ? 'muted' : 'live', liveMicMuted ? 'MIC MUTED' : 'FAST VOICE');
+      startFallbackSpeech();
+
+      if (welcomeOnConnect) {
+        const welcome =
+          cfg.langMode === 'te-IN' ? `హలో ${cfg.userName}! బడ్డీ కోర్ ఆన్‌లైన్‌లో ఉంది — చెప్పండి, ఈరోజు ప్లాన్ ఏంటి?`
+          : cfg.langMode === 'hi-IN' ? `हेलो ${cfg.userName}! बड्डी कोर ऑनलाइन है — बताओ, आज क्या कमाल करना है?`
+          : cfg.langMode === 'mr-IN' ? `नमस्कार ${cfg.userName}! बड्डी कोर ऑनलाईन आहे — सांगा, आज काय प्लॅन आहे?`
+          : `Buddy Core online, ${cfg.userName}! Looking sharp — talk to me anytime or jump in mid-sentence!`;
+        showCaption(welcome);
+        speakFastVoice(welcome);
+      }
+    }
+
+    function toggleMicMute() {
+      if (voiceMode === 'live' && liveConnected && liveSessionPromise) {
+        liveMicMuted = !liveMicMuted;
+        if (liveMicMuted) {
+          liveSessionPromise.then((session) => {
+            try { session.sendRealtimeInput({ audioStreamEnd: true }); } catch {}
+          });
+          el.micBtn.classList.remove('mic-listening');
+          setLiveVoiceStatus('muted', 'MIC MUTED');
+          showInterim('Mic muted — tap mic to speak');
+        } else {
+          setLiveVoiceStatus(isSpeakingTTS ? 'speaking' : 'live', isSpeakingTTS ? 'SPEAKING' : 'LIVE VOICE');
+          if (!isSpeakingTTS) el.micBtn.classList.add('mic-listening');
+          showInterim('');
+        }
+        return;
+      }
+
+      // Fast Voice Mode mic toggle
+      liveMicMuted = !liveMicMuted;
+      if (liveMicMuted) {
+        stopFallbackSpeech();
+        el.micBtn.classList.remove('mic-listening');
+        setLiveVoiceStatus('muted', 'MIC MUTED');
+        showInterim('Mic muted — tap mic to listen');
+      } else {
+        showInterim('');
+        startFallbackSpeech();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. SMOOTH FIRST-TRY CAMERA ENGINE (SINGLE SOFT CONSTRAINT)
+    // -------------------------------------------------------------------------
+    async function startCamera(mode = 'user') {
+      if (isStartingCam) return;
+      isStartingCam = true;
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Camera API requires HTTPS or localhost. You can still launch Studio Mode below.');
+        }
+
+        if (camStream) {
+          camStream.getTracks().forEach(t => t.stop());
+          camStream = null;
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: mode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+
+        camStream = stream;
+        facingMode = mode;
+        demoStudioMode = false;
+        el.liveCam.srcObject = stream;
+
+        await new Promise((resolve) => {
+          if (el.liveCam.readyState >= 1 && el.liveCam.videoWidth > 0) return resolve();
+          const onMeta = () => {
+            el.liveCam.removeEventListener('loadedmetadata', onMeta);
+            resolve();
+          };
+          el.liveCam.addEventListener('loadedmetadata', onMeta);
+          setTimeout(resolve, 1500);
+        });
+
+        await el.liveCam.play().catch(() => {});
+        el.liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse';
+      } finally {
+        isStartingCam = false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. MEDIAPIPE 478-POINT FACE LANDMARKER (ASYNC BACKGROUND LOAD)
+    // -------------------------------------------------------------------------
+    async function initMediaPipe() {
+      installConsoleErrorGuard();
+      try {
+        const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+        const fileset = await vision.FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+        );
+        try {
+          faceLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+              delegate: 'GPU'
+            },
+            runningMode: 'VIDEO',
+            numFaces: 1
+          });
+        } catch {
+          faceLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+              delegate: 'CPU'
+            },
+            runningMode: 'VIDEO',
+            numFaces: 1
+          });
+        }
+      } catch {
+        faceLandmarker = null;
+      }
+    }
+
+    function getFeatureGeometry(lm, target) {
+      if (!lm || lm.length < 468 || target === 'full') return null;
+
+      const mirrorX = (x) => (facingMode === 'user' ? 1 - x : x);
+      const indices = FEATURE_INDICES[target];
+      if (!indices) return null;
+
+      let minX = 1, maxX = 0, minY = 1, maxY = 0;
+      for (const idx of indices) {
+        const pt = lm[idx];
+        if (!pt) continue;
+        const mx = mirrorX(pt.x);
+        const my = pt.y;
+        if (mx < minX) minX = mx;
+        if (mx > maxX) maxX = mx;
+        if (my < minY) minY = my;
+        if (my > maxY) maxY = my;
+      }
+
+      let cx = (minX + maxX) / 2;
+      let cy = (minY + maxY) / 2;
+      let rx = Math.max(0.035, (maxX - minX) * 0.72);
+      let ry = Math.max(0.03, (maxY - minY) * 0.85);
+
+      if (target === 'forehead') {
+        cy = Math.max(0.06, cy - ry * 0.35);
+        rx *= 1.18;
+        ry *= 1.25;
+      } else if (target === 'left_ear' || target === 'right_ear') {
+        const sideShift = target === 'left_ear' ? (facingMode === 'user' ? -0.025 : 0.025) : (facingMode === 'user' ? 0.025 : -0.025);
+        cx = Math.max(0.05, Math.min(0.95, cx + sideShift));
+        rx = Math.max(0.055, rx * 1.4);
+        ry = Math.max(0.08, ry * 1.3);
+      } else if (target === 'left_eye' || target === 'right_eye') {
+        rx *= 1.42;
+        ry *= 1.75;
+      } else if (target === 'nose') {
+        rx *= 1.25;
+        ry *= 1.15;
+      } else if (target === 'lips') {
+        rx *= 1.22;
+        ry *= 1.45;
+      }
+
+      return { cx, cy, rx, ry };
+    }
+
+    function updatePresenceMetrics(lm, nowMs) {
+      if (lm && lm.length >= 468) {
+        if (!presence.facePresent) {
+          presence.facePresent = true;
+          presence.enteredAt = nowMs;
+          if (nowMs - presence.absentSince > 12000) presence.hasGreetedVisit = false;
+        }
+        const lEye = lm[362], rEye = lm[33], nose = lm[1];
+        const midX = (lEye.x + rEye.x) / 2;
+        const eyeDist = Math.abs(lEye.x - rEye.x) || 0.1;
+        const yawOffset = Math.abs(nose.x - midX) / eyeDist;
+        presence.lookingDirect = yawOffset < 0.32;
+        presence.headTiltDeg = Math.atan2(lEye.y - rEye.y, lEye.x - rEye.x) * (180 / Math.PI);
+
+        const mL = lm[61], mR = lm[291], mTop = lm[13], mBot = lm[14];
+        const mouthW = Math.hypot(mL.x - mR.x, mL.y - mR.y);
+        const mouthMidY = (mTop.y + mBot.y) / 2;
+        const cornerLift = (mouthMidY - ((mL.y + mR.y) / 2)) / eyeDist;
+        const widthRatio = mouthW / eyeDist;
+        const rawEnergy = Math.round(Math.max(45, Math.min(99, 66 + cornerLift * 260 + (widthRatio - 0.56) * 65)));
+        presence.energyScore = Math.round(presence.energyScore * 0.8 + rawEnergy * 0.2);
+        presence.vibeLabel = presence.energyScore >= 86 ? 'FIRED UP' : presence.energyScore >= 72 ? 'SHARP' : 'CHILL';
+
+        if (nowMs - presence.lastHudUpdateTs > 180) {
+          presence.lastHudUpdateTs = nowMs;
+          el.telEnergy.textContent = `${presence.energyScore}% ${presence.vibeLabel}`;
+          el.telFocus.textContent = presence.lookingDirect ? 'LOCKED' : 'GLANCE';
+          el.telLock.textContent = `478-PT · ${presence.headTiltDeg >= 0 ? '+' : ''}${presence.headTiltDeg.toFixed(0)}°`;
+        }
+      } else {
+        if (presence.facePresent) {
+          presence.facePresent = false;
+          presence.absentSince = nowMs;
+        }
+        if (nowMs - presence.lastHudUpdateTs > 350) {
+          presence.lastHudUpdateTs = nowMs;
+          el.telEnergy.textContent = demoStudioMode ? 'STUDIO' : 'STANDBY';
+          el.telFocus.textContent = demoStudioMode ? 'ACTIVE' : 'SCANNING';
+          el.telLock.textContent = demoStudioMode ? 'AI READY' : 'OPTICS IDLE';
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. 60FPS MIRROR RENDER LOOP + ISO WHITE + JARVIS HUD + LIVE VFX
+    // -------------------------------------------------------------------------
+    function drawTrackingReticle(ctx, x, y, w, h) {
+      if (!cfg.showReticle || activeTarget === 'full') return;
+      const c = Math.min(18, w * 0.25, h * 0.25);
+      ctx.save();
+      ctx.strokeStyle = isoWhiteEnabled ? 'rgba(2, 132, 199, 0.85)' : 'rgba(56, 189, 248, 0.9)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y + c); ctx.lineTo(x, y); ctx.lineTo(x + c, y);
+      ctx.moveTo(x + w - c, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + c);
+      ctx.moveTo(x, y + h - c); ctx.lineTo(x, y + h); ctx.lineTo(x + c, y + h);
+      ctx.moveTo(x + w - c, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - c);
+      ctx.stroke();
+
+      ctx.font = '600 9px Orbitron, Inter, sans-serif';
+      ctx.fillStyle = isoWhiteEnabled ? '#0284c7' : 'rgba(224, 242, 254, 0.95)';
+      ctx.textAlign = 'center';
+      ctx.fillText(TARGET_LABELS[activeTarget] || 'LOCK', x + w / 2, Math.max(14, y - 6));
+      ctx.restore();
+    }
+
+    function drawRoutineRing(ctx, vw, vh) {
+      const rem = Math.max(0, routineTimer.endAt - Date.now());
+      const progress = 1 - rem / routineTimer.durationMs;
+      const pad = 4;
+      const perim = 2 * ((vw - pad * 2) + (vh - pad * 2));
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([perim * progress, perim]);
+      ctx.strokeRect(pad, pad, vw - pad * 2, vh - pad * 2);
+      ctx.restore();
+    }
+
+    function drawJarvisOverlay(ctx, vw, vh, now) {
+      if (!cfg.jarvisHud || cfg.seriousMode || cfg.glassMode || !isAwake) return;
+      const accent = isoWhiteEnabled ? 'rgba(2, 132, 199, 0.45)' : 'rgba(56, 189, 248, 0.34)';
+      const bright = isoWhiteEnabled ? 'rgba(14, 165, 233, 0.85)' : 'rgba(125, 211, 252, 0.78)';
+      const m = 12;
+      const arm = Math.min(26, vw * 0.05);
+
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.25;
+
+      ctx.beginPath();
+      ctx.moveTo(m, m + arm); ctx.lineTo(m, m); ctx.lineTo(m + arm, m);
+      ctx.moveTo(vw - m - arm, m); ctx.lineTo(vw - m, m); ctx.lineTo(vw - m, m + arm);
+      ctx.moveTo(m, vh - m - arm); ctx.lineTo(m, vh - m); ctx.lineTo(m + arm, vh - m);
+      ctx.moveTo(vw - m - arm, vh - m); ctx.lineTo(vw - m, vh - m); ctx.lineTo(vw - m, vh - m - arm);
+      ctx.stroke();
+
+      const tickCount = 7;
+      const startY = vh * 0.32;
+      const stepY = (vh * 0.36) / (tickCount - 1);
+      ctx.beginPath();
+      for (let i = 0; i < tickCount; i++) {
+        const y = startY + i * stepY;
+        const len = i === 3 ? 10 : 5;
+        ctx.moveTo(m, y); ctx.lineTo(m + len, y);
+        ctx.moveTo(vw - m, y); ctx.lineTo(vw - m - len, y);
+      }
+      ctx.stroke();
+
+      if (isSpeakingTTS || isThinkingAI) {
+        const cx = vw / 2;
+        const cy = 34;
+        const r = isSpeakingTTS ? 14 + Math.sin(now * 0.018) * 3.5 : 13;
+        const rot = now * (isSpeakingTTS ? 0.004 : 0.0022);
+
+        ctx.strokeStyle = bright;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, rot, rot + Math.PI * 1.35);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.62, -rot * 1.4, -rot * 1.4 + Math.PI * 1.15);
+        ctx.stroke();
+
+        ctx.fillStyle = bright;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function spawnEmojis(list = ['🔥'], count = 10) {
+      if (cfg.seriousMode) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      for (let i = 0; i < count; i++) {
+        emojiParticles.push({
+          char: list[i % list.length],
+          x: vw * (0.12 + Math.random() * 0.76),
+          y: vh * (0.72 + Math.random() * 0.2),
+          vx: (Math.random() - 0.5) * 1.8,
+          vy: -(2.2 + Math.random() * 2.8),
+          size: 26 + Math.random() * 22,
+          alpha: 1,
+          wobble: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function setAnimation(name) {
+      if (name === 'clear' || !name) {
+        activeAnim = null;
+        fxParticles.length = 0;
+        emojiParticles.length = 0;
+        return;
+      }
+      if (cfg.seriousMode) return;
+      activeAnim = name;
+      fxParticles.length = 0;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      if (name === 'confetti' || name === 'boost') {
+        const colors = name === 'boost'
+          ? ['#38bdf8', '#7dd3fc', '#facc15', '#818cf8', '#ffffff']
+          : ['#38bdf8', '#f472b6', '#facc15', '#34d399', '#a78bfa', '#fb7185'];
+        for (let i = 0; i < 80; i++) {
+          fxParticles.push({
+            x: vw / 2 + (Math.random() - 0.5) * 180,
+            y: vh * 0.45,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -Math.random() * 12 - 2,
+            w: 6 + Math.random() * 5,
+            h: 4 + Math.random() * 4,
+            color: colors[i % colors.length],
+            rot: Math.random() * Math.PI,
+            vrot: (Math.random() - 0.5) * 0.24,
+            life: 140
+          });
+        }
+      } else if (name === 'matrix') {
+        const cols = Math.floor(vw / 20);
+        matrixCols = Array.from({ length: cols }, () => Math.random() * -vh);
+      }
+    }
+
+    function renderLiveAnimations(ctx, vw, vh, now) {
+      if (!activeAnim) return;
+      if (activeAnim === 'jarvis') {
+        const cx = vw / 2, cy = vh / 2;
+        const baseR = Math.min(vw, vh) * 0.34;
+        const rot = now * 0.0008;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([18, 12, 6, 12]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR, rot, rot + Math.PI * 2);
+        ctx.stroke();
+
+        ctx.setLineDash([42, 24]);
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.42)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR * 1.12, -rot * 1.3, -rot * 1.3 + Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (activeAnim === 'boost') {
+        const maxR = Math.min(vw, vh) * 0.72;
+        const pulse = (now * 0.24) % maxR;
+        ctx.save();
+        ctx.strokeStyle = `rgba(56, 189, 248, ${Math.max(0, 1 - pulse / maxR)})`;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 20;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(vw / 2, vh / 2, pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        for (let i = fxParticles.length - 1; i >= 0; i--) {
+          const p = fxParticles[i];
+          p.x += p.vx; p.y += p.vy; p.vy += 0.2; p.rot += p.vrot; p.life--;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, p.life / 40);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+          if (p.life <= 0) fxParticles.splice(i, 1);
+        }
+        if (fxParticles.length === 0) activeAnim = null;
+      } else if (activeAnim === 'scan') {
+        const y = ((now * 0.22) % (vh + 80)) - 40;
+        const grad = ctx.createLinearGradient(0, y - 30, 0, y + 30);
+        grad.addColorStop(0, 'rgba(56,189,248,0)');
+        grad.addColorStop(0.5, 'rgba(56,189,248,0.85)');
+        grad.addColorStop(1, 'rgba(56,189,248,0)');
+        ctx.save();
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, y - 30, vw, 60);
+        ctx.restore();
+      } else if (activeAnim === 'aura') {
+        const grad = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.25, vw / 2, vh / 2, Math.max(vw, vh) * 0.65);
+        grad.addColorStop(0, 'rgba(56,189,248,0)');
+        grad.addColorStop(1, `rgba(56,189,248,${0.25 + 0.12 * Math.sin(now * 0.004)})`);
+        ctx.save();
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, vw, vh);
+        ctx.restore();
+      } else if (activeAnim === 'sparkles' || activeAnim === 'hype') {
+        const count = activeAnim === 'hype' ? 28 : 16;
+        ctx.save();
+        for (let i = 0; i < count; i++) {
+          const sx = ((Math.sin(now * 0.001 + i * 7.3) + 1) / 2) * vw;
+          const sy = ((Math.cos(now * 0.0012 + i * 4.1) + 1) / 2) * vh;
+          const sz = 2 + Math.abs(Math.sin(now * 0.006 + i)) * 5;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(125,211,252,0.85)' : 'rgba(250,204,21,0.85)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, sz, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (activeAnim === 'matrix') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.55)';
+        ctx.font = '13px monospace';
+        for (let i = 0; i < matrixCols.length; i++) {
+          const ch = String.fromCharCode(0x30A0 + ((i * 13 + Math.floor(now / 70)) % 96));
+          ctx.fillText(ch, i * 20, matrixCols[i]);
+          matrixCols[i] += 5;
+          if (matrixCols[i] > vh + 20) matrixCols[i] = -Math.random() * 140;
+        }
+        ctx.restore();
+      } else if (activeAnim === 'confetti') {
+        for (let i = fxParticles.length - 1; i >= 0; i--) {
+          const p = fxParticles[i];
+          p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.rot += p.vrot; p.life--;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, p.life / 40);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+          if (p.life <= 0) fxParticles.splice(i, 1);
+        }
+        if (fxParticles.length === 0) activeAnim = null;
+      }
+    }
+
+    function renderEmojiParticles(ctx) {
+      for (let i = emojiParticles.length - 1; i >= 0; i--) {
+        const e = emojiParticles[i];
+        e.wobble += 0.08;
+        e.x += e.vx + Math.sin(e.wobble) * 0.7;
+        e.y += e.vy;
+        e.alpha -= 0.0085;
+        if (e.alpha <= 0) {
+          emojiParticles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = e.alpha;
+        ctx.font = `${e.size}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(e.char, e.x, e.y);
+        ctx.restore();
+      }
+    }
+
+    function startRenderLoop() {
+      if (renderLoopRunning) return;
+      renderLoopRunning = true;
+
+      const loop = (now) => {
+        requestAnimationFrame(loop);
+
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        fxCtx.clearRect(0, 0, vw, vh);
+
+        if (cfg.glassMode) {
+          mCtx.fillStyle = '#000000';
+          mCtx.fillRect(0, 0, vw, vh);
+          if (routineTimer.active) drawRoutineRing(fxCtx, vw, vh);
+          return;
+        }
+
+        const hasVideo = !demoStudioMode && el.liveCam.readyState >= 2 && el.liveCam.videoWidth > 0;
+
+        if (!hasVideo) {
+          const grad = mCtx.createRadialGradient(vw / 2, vh * 0.44, 20, vw / 2, vh * 0.44, Math.max(vw, vh) * 0.7);
+          grad.addColorStop(0, '#0a192f');
+          grad.addColorStop(1, '#02050b');
+          mCtx.fillStyle = isoWhiteEnabled ? '#ffffff' : grad;
+          mCtx.fillRect(0, 0, vw, vh);
+
+          mCtx.save();
+          mCtx.strokeStyle = 'rgba(56,189,248,0.22)';
+          mCtx.lineWidth = 1.5;
+          mCtx.beginPath();
+          mCtx.arc(vw / 2, vh * 0.46, Math.min(vw, vh) * 0.16 + Math.sin(now * 0.002) * 5, 0, Math.PI * 2);
+          mCtx.stroke();
+          mCtx.restore();
+
+          updatePresenceMetrics(null, Date.now());
+          if (routineTimer.active) drawRoutineRing(fxCtx, vw, vh);
+          drawJarvisOverlay(fxCtx, vw, vh, now);
+          if (isAwake && !cfg.seriousMode) {
+            renderLiveAnimations(fxCtx, vw, vh, now);
+            renderEmojiParticles(fxCtx);
+          }
+          return;
+        }
+
+        if (faceLandmarker) {
+          const ts = Math.floor(performance.now());
+          if (ts > lastDetectTs) {
+            lastDetectTs = ts;
+            try {
+              const res = faceLandmarker.detectForVideo(el.liveCam, ts);
+              latestLandmarks = res?.faceLandmarks?.[0] || null;
+            } catch {
+              latestLandmarks = null;
+            }
+          }
+        }
+
+        updatePresenceMetrics(latestLandmarks, Date.now());
+
+        const vidW = el.liveCam.videoWidth;
+        const vidH = el.liveCam.videoHeight;
+        const scale = Math.max(vw / vidW, vh / vidH);
+        const drawW = vidW * scale;
+        const drawH = vidH * scale;
+        const offsetX = (vw - drawW) / 2;
+        const offsetY = (vh - drawH) / 2;
+
+        const feat = getFeatureGeometry(latestLandmarks, activeTarget);
+        if (feat) {
+          const lerp = 0.24;
+          trackedFeat.cx += (feat.cx - trackedFeat.cx) * lerp;
+          trackedFeat.cy += (feat.cy - trackedFeat.cy) * lerp;
+          trackedFeat.rx += (feat.rx - trackedFeat.rx) * lerp;
+          trackedFeat.ry += (feat.ry - trackedFeat.ry) * lerp;
+          trackedFeat.valid = true;
+        } else if (activeTarget === 'full') {
+          trackedFeat.valid = false;
+        }
+
+        const featScreenX = offsetX + trackedFeat.cx * drawW;
+        const featScreenY = offsetY + trackedFeat.cy * drawH;
+        const featRxPx = trackedFeat.rx * drawW;
+        const featRyPx = trackedFeat.ry * drawH;
+
+        const desiredZoom = zoomEnabled ? Math.max(1.0, targetZoomLevel) : 1.0;
+        const desiredCx = (zoomEnabled && activeTarget !== 'full' && trackedFeat.valid) ? featScreenX / vw : 0.5;
+        const desiredCy = (zoomEnabled && activeTarget !== 'full' && trackedFeat.valid) ? featScreenY / vh : 0.5;
+
+        camView.zoom += (desiredZoom - camView.zoom) * 0.16;
+        camView.cx += (desiredCx - camView.cx) * 0.18;
+        camView.cy += (desiredCy - camView.cy) * 0.18;
+
+        const drawLiveFeed = (ctx) => {
+          ctx.save();
+          ctx.translate(vw / 2, vh / 2);
+          ctx.scale(camView.zoom, camView.zoom);
+          ctx.translate(-camView.cx * vw, -camView.cy * vh);
+
+          if (facingMode === 'user') {
+            ctx.translate(vw, 0);
+            ctx.scale(-1, 1);
+            const mirroredOffsetX = vw - offsetX - drawW;
+            ctx.drawImage(el.liveCam, mirroredOffsetX, offsetY, drawW, drawH);
+          } else {
+            ctx.drawImage(el.liveCam, offsetX, offsetY, drawW, drawH);
+          }
+          ctx.restore();
+        };
+
+        const mapZoomed = (px, py) => ({
+          x: (px - camView.cx * vw) * camView.zoom + vw / 2,
+          y: (py - camView.cy * vh) * camView.zoom + vh / 2
+        });
+
+        if (isoWhiteEnabled && activeTarget !== 'full') {
+          mCtx.fillStyle = '#FFFFFF';
+          mCtx.fillRect(0, 0, vw, vh);
+
+          isoCtx.clearRect(0, 0, vw, vh);
+          drawLiveFeed(isoCtx);
+
+          const center = mapZoomed(featScreenX, featScreenY);
+          const rx = Math.max(26, featRxPx * camView.zoom);
+          const ry = Math.max(22, featRyPx * camView.zoom);
+          const outerR = Math.max(rx, ry) + isoFeatherPx;
+
+          isoCtx.save();
+          isoCtx.globalCompositeOperation = 'destination-in';
+          isoCtx.translate(center.x, center.y);
+          isoCtx.scale(rx / Math.max(1, ry), 1);
+          const grad = isoCtx.createRadialGradient(
+            0, 0, Math.max(1, ry - isoFeatherPx * 0.5),
+            0, 0, Math.max(2, outerR * (ry / Math.max(rx, ry)))
+          );
+          grad.addColorStop(0, 'rgba(0,0,0,1)');
+          grad.addColorStop(0.75, 'rgba(0,0,0,0.98)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          isoCtx.fillStyle = grad;
+          isoCtx.beginPath();
+          isoCtx.arc(0, 0, outerR * 1.5, 0, Math.PI * 2);
+          isoCtx.fill();
+          isoCtx.restore();
+
+          mCtx.drawImage(isoCanvas, 0, 0, vw, vh);
+
+          if (isAwake) {
+            drawTrackingReticle(fxCtx, center.x - rx, center.y - ry, rx * 2, ry * 2);
+          }
+        } else {
+          mCtx.fillStyle = '#000000';
+          mCtx.fillRect(0, 0, vw, vh);
+          drawLiveFeed(mCtx);
+
+          if (isAwake && activeTarget !== 'full' && trackedFeat.valid) {
+            const center = mapZoomed(featScreenX, featScreenY);
+            const rx = Math.max(24, featRxPx * camView.zoom);
+            const ry = Math.max(20, featRyPx * camView.zoom);
+            drawTrackingReticle(fxCtx, center.x - rx, center.y - ry, rx * 2, ry * 2);
+          }
+        }
+
+        if (routineTimer.active) drawRoutineRing(fxCtx, vw, vh);
+        drawJarvisOverlay(fxCtx, vw, vh, now);
+
+        if (isAwake && !cfg.seriousMode) {
+          renderLiveAnimations(fxCtx, vw, vh, now);
+          renderEmojiParticles(fxCtx);
+        }
+      };
+
+      requestAnimationFrame(loop);
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. VOICE-DIRECTED LIVE VIDEO RECORDING & AUTO-DOWNLOAD TO FILES
+    // -------------------------------------------------------------------------
+    function syncRecordingUI() {
+      el.recChip.classList.toggle('hidden', !isRecordingVideo);
+      el.recBtn.classList.toggle('rec-active-btn', isRecordingVideo);
+      el.recBtnDot.classList.toggle('rounded-sm', isRecordingVideo);
+      el.recBtnDot.classList.toggle('rounded-full', !isRecordingVideo);
+    }
+
+    function updateRecTimer() {
+      if (!isRecordingVideo) return;
+      const elapsed = isRecordingPaused
+        ? (recPauseStartedAt - recStartTs - recPausedMs)
+        : (Date.now() - recStartTs - recPausedMs);
+      const sec = Math.max(0, Math.floor(elapsed / 1000));
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      el.recTimerText.textContent = `${isRecordingPaused ? 'PAUSED' : 'REC'} ${mm}:${ss}`;
+    }
+
+    function pickBestVideoMime() {
+      const candidates = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      for (const mime of candidates) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(mime)) return mime;
+      }
+      return '';
+    }
+
+    function triggerClipDownload(clip) {
+      try {
+        const a = document.createElement('a');
+        a.href = clip.url;
+        a.download = clip.filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch {}
+    }
+
+    async function shareClipNative(clip) {
+      try {
+        const file = new File([clip.blob], clip.filename, { type: clip.mimeType });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: clip.filename });
+        } else {
+          triggerClipDownload(clip);
+        }
+      } catch {}
+    }
+
+    function renderSessionClips() {
+      el.clipsSection.classList.toggle('hidden', sessionClips.length === 0);
+      el.clipsList.innerHTML = '';
+      sessionClips.forEach((clip) => {
+        const row = document.createElement('div');
+        row.className = 'glass rounded-xl px-3 py-2 flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div class="truncate">
+            <div class="text-white font-medium truncate">${clip.filename}</div>
+            <div class="text-[10px] text-white/45">${clip.sizeLabel}</div>
+          </div>
+          <button type="button" class="glass-active px-2.5 py-1 rounded-full text-[10px] shrink-0">Save</button>
+        `;
+        row.querySelector('button').addEventListener('click', () => triggerClipDownload(clip));
+        el.clipsList.appendChild(row);
+      });
+    }
+
+    async function startVideoRecording() {
+      if (isRecordingVideo) return;
+      if (typeof MediaRecorder === 'undefined' || !el.mirrorCanvas.captureStream) {
+        showCaption('Video recording is not supported in this browser.');
+        return;
+      }
+
+      try {
+        playChime('rec');
+        const canvasStream = el.mirrorCanvas.captureStream(30);
+        const tracks = [...canvasStream.getVideoTracks()];
+
+        try {
+          if (liveMicStream && liveMicStream.getAudioTracks().some(t => t.readyState === 'live')) {
+            recMicStream = liveMicStream.clone();
+          } else {
+            recMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          }
+          tracks.push(...recMicStream.getAudioTracks());
+        } catch {
+          recMicStream = null;
+        }
+
+        const combined = new MediaStream(tracks);
+        const mimeType = pickBestVideoMime();
+        recordedChunks = [];
+        mediaRecorder = mimeType
+          ? new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 3200000 })
+          : new MediaRecorder(combined);
+
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          if (recMicStream) {
+            recMicStream.getTracks().forEach(t => t.stop());
+            recMicStream = null;
+          }
+          const finalMime = mediaRecorder.mimeType || mimeType || 'video/webm';
+          const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+          const filename = `Buddy_Mirror_${stamp}.${ext}`;
+          const blob = new Blob(recordedChunks, { type: finalMime });
+          const url = URL.createObjectURL(blob);
+          const sizeMB = (blob.size / (1024 * 1024)).toFixed(1);
+
+          const clip = { filename, blob, url, mimeType: finalMime, sizeLabel: `${sizeMB} MB · ${ext.toUpperCase()}` };
+          latestClip = clip;
+          sessionClips.unshift(clip);
+          renderSessionClips();
+
+          triggerClipDownload(clip);
+
+          el.savedClipName.textContent = `Saved: ${filename} (${sizeMB} MB)`;
+          el.savedClipBar.classList.remove('hidden');
+          const canNativeShare = Boolean(navigator.share && navigator.canShare);
+          el.savedClipShareBtn.classList.toggle('hidden', !canNativeShare);
+
+          const doneMsg = `Video saved straight to your files, ${cfg.userName}!`;
+          showCaption(doneMsg);
+          if (liveConnected) {
+            sendRealtimeText(`[Inform ${cfg.userName} cheerfully in 1 short sentence that their video has been saved directly to their Files!]`);
+          } else {
+            speakFastVoice(doneMsg);
+          }
+        };
+
+        mediaRecorder.start(400);
+        isRecordingVideo = true;
+        isRecordingPaused = false;
+        recStartTs = Date.now();
+        recPausedMs = 0;
+        syncRecordingUI();
+        updateRecTimer();
+        recTimerInterval = setInterval(updateRecTimer, 500);
+        showCaption('Recording live — direct me anytime (“zoom left eye”, “white background nose only”, “back camera”, “stop recording”).');
+      } catch (err) {
+        showCaption(`Could not start recording: ${err.message}`);
+      }
+    }
+
+    function pauseVideoRecording() {
+      if (!isRecordingVideo || isRecordingPaused || !mediaRecorder) return;
+      try {
+        mediaRecorder.pause();
+        isRecordingPaused = true;
+        recPauseStartedAt = Date.now();
+        updateRecTimer();
+      } catch {}
+    }
+
+    function resumeVideoRecording() {
+      if (!isRecordingVideo || !isRecordingPaused || !mediaRecorder) return;
+      try {
+        mediaRecorder.resume();
+        isRecordingPaused = false;
+        recPausedMs += Date.now() - recPauseStartedAt;
+        updateRecTimer();
+      } catch {}
+    }
+
+    function stopVideoRecording() {
+      if (!isRecordingVideo || !mediaRecorder) return;
+      isRecordingVideo = false;
+      isRecordingPaused = false;
+      clearInterval(recTimerInterval);
+      syncRecordingUI();
+      try { mediaRecorder.stop(); } catch {}
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. MIRROR COMMANDS, UNIFIED INPUT & PROACTIVE PRESENCE (SINGLE DEFINITIONS)
+    // -------------------------------------------------------------------------
+    function applyMirrorCommand(cmd) {
+      if (!cmd || typeof cmd !== 'object') return;
+
+      if (cmd.target && TARGET_LABELS[cmd.target]) {
+        activeTarget = cmd.target;
+        if (activeTarget === 'full') {
+          zoomEnabled = false;
+          targetZoomLevel = 1.0;
+          isoWhiteEnabled = false;
+        } else if (cmd.zoom === undefined && cmd.isoWhite === undefined) {
+          zoomEnabled = true;
+          targetZoomLevel = TARGET_DEFAULT_ZOOM[activeTarget] || 2.8;
+        }
+      }
+
+      if (typeof cmd.zoom === 'number') {
+        targetZoomLevel = Math.max(1.0, Math.min(5.0, cmd.zoom));
+        zoomEnabled = targetZoomLevel > 1.05;
+      }
+      if (typeof cmd.zoomDelta === 'number') {
+        targetZoomLevel = Math.max(1.0, Math.min(5.0, targetZoomLevel + cmd.zoomDelta));
+        zoomEnabled = targetZoomLevel > 1.05;
+      }
+      if (typeof cmd.isoWhite === 'boolean') {
+        isoWhiteEnabled = cmd.isoWhite;
+        if (isoWhiteEnabled && activeTarget === 'full') activeTarget = 'nose';
+      }
+
+      if (cmd.camera === 'flip') {
+        if (!demoStudioMode) startCamera(facingMode === 'user' ? 'environment' : 'user').catch(() => {});
+      } else if (cmd.camera === 'user' || cmd.camera === 'environment') {
+        if (!demoStudioMode && facingMode !== cmd.camera) startCamera(cmd.camera).catch(() => {});
+      }
+
+      if (cmd.record === 'start') startVideoRecording();
+      else if (cmd.record === 'stop') stopVideoRecording();
+      else if (cmd.record === 'pause') pauseVideoRecording();
+      else if (cmd.record === 'resume') resumeVideoRecording();
+
+      if (cmd.light && LIGHT_MODES.includes(cmd.light)) applyFillLight(cmd.light);
+      if (cmd.routine) {
+        if (cmd.routine === 'stop') stopRoutineTimer(false);
+        else startRoutineTimer(cmd.routine, 120);
+      }
+
+      if (typeof cmd.serious === 'boolean') setSeriousMode(cmd.serious, false);
+      if (cmd.lang && LANG_CYCLE.includes(cmd.lang)) setLanguageMode(cmd.lang, false);
+
+      if (cmd.remember) {
+        const fact = String(cmd.remember).trim();
+        if (fact && !cfg.memories.includes(fact)) {
+          cfg.memories.unshift(fact);
+          cfg.memories = cfg.memories.slice(0, 18);
+          saveCfg();
+        }
+      }
+      if (cmd.remind) {
+        const note = String(cmd.remind).trim();
+        if (note) {
+          cfg.stickyNotes.push(note);
+          saveCfg();
+        }
+      }
+      if (cmd.addRule) {
+        const r = String(cmd.addRule).trim();
+        if (r && !cfg.rules.includes(r)) {
+          cfg.rules.push(r);
+          saveCfg();
+        }
+      }
+
+      if (!cfg.seriousMode) {
+        if (Array.isArray(cmd.emojis) && cmd.emojis.length) spawnEmojis(cmd.emojis, 12);
+        if (cmd.anim) setAnimation(cmd.anim);
+      }
+
+      syncMirrorUI();
+    }
+
+    function parseInstantLocalCommand(raw) {
+      const t = raw.toLowerCase().trim();
+      const cmd = {};
+      let touched = false;
+      let isPureDirectorCmd = false;
+
+      if (/\b(start\s*record|record\s*(a\s*)?video|video\s*record\s*(chey|kar|start))\b/i.test(t)) {
+        cmd.record = 'start'; touched = true; isPureDirectorCmd = true;
+      } else if (/\b(stop\s*record|save\s*(the\s*)?video|end\s*record|recording\s*band)\b/i.test(t)) {
+        cmd.record = 'stop'; touched = true; isPureDirectorCmd = true;
+      } else if (/\b(pause\s*record)\b/i.test(t)) {
+        cmd.record = 'pause'; touched = true; isPureDirectorCmd = true;
+      } else if (/\b(resume\s*record)\b/i.test(t)) {
+        cmd.record = 'resume'; touched = true; isPureDirectorCmd = true;
+      }
+
+      if (/\b(back\s*camera|rear\s*camera)\b/i.test(t)) { cmd.camera = 'environment'; touched = true; isPureDirectorCmd = true; }
+      else if (/\b(front\s*camera|selfie\s*camera)\b/i.test(t)) { cmd.camera = 'user'; touched = true; isPureDirectorCmd = true; }
+      else if (/\b(flip\s*camera|switch\s*camera)\b/i.test(t)) { cmd.camera = 'flip'; touched = true; isPureDirectorCmd = true; }
+
+      if (/\bleft\s*eye\b/.test(t)) { cmd.target = 'left_eye'; touched = true; }
+      else if (/\bright\s*eye\b/.test(t)) { cmd.target = 'right_eye'; touched = true; }
+      else if (/\b(both\s*eyes|my\s*eyes)\b/.test(t)) { cmd.target = 'eyes'; touched = true; }
+      else if (/\b(nose|naak|mukku)\b/.test(t)) { cmd.target = 'nose'; touched = true; }
+      else if (/\b(forehead|matha|nuduru)\b/.test(t)) { cmd.target = 'forehead'; touched = true; }
+      else if (/\bleft\s*ear\b/.test(t)) { cmd.target = 'left_ear'; touched = true; }
+      else if (/\bright\s*ear\b|\bear\b/.test(t)) { cmd.target = 'right_ear'; touched = true; }
+      else if (/\b(lips|mouth|smile)\b/.test(t)) { cmd.target = 'lips'; touched = true; }
+
+      if (/\b(zoom\s*out|reset\s*view|full\s*face|normal\s*mirror|normal\s*view)\b/.test(t)) {
+        cmd.target = 'full'; cmd.zoom = 1.0; cmd.isoWhite = false; touched = true; isPureDirectorCmd = true;
+      } else if (/\b(zoom\s*closer|zoom\s*more|closer)\b/.test(t)) {
+        cmd.zoomDelta = 0.8; touched = true; isPureDirectorCmd = true;
+      } else if (/\b(zoom\s*in|zoom\s*on)\b/.test(t)) {
+        cmd.zoom = cmd.target ? (TARGET_DEFAULT_ZOOM[cmd.target] || 3.0) : Math.max(2.6, targetZoomLevel + 0.6);
+        touched = true; isPureDirectorCmd = true;
+      }
+
+      if (/\b(white\s*background|white\s*out|iso\s*white|only\s*my|cover.*white|isolate)\b/.test(t)) {
+        cmd.isoWhite = true;
+        touched = true;
+        isPureDirectorCmd = true;
+      }
+
+      if (/\b(telugu|తెలుగు)\b/i.test(t) && /\b(speak|talk|switch|matladu|lo|mode|language)\b/i.test(t)) {
+        cmd.lang = 'te-IN'; touched = true;
+      } else if (/\b(hindi|हिन्दी)\b/i.test(t) && /\b(speak|talk|switch|baat|mein|mode|language)\b/i.test(t)) {
+        cmd.lang = 'hi-IN'; touched = true;
+      } else if (/\b(marathi|मराठी)\b/i.test(t) && /\b(speak|talk|switch|bol|madhe|mode|language)\b/i.test(t)) {
+        cmd.lang = 'mr-IN'; touched = true;
+      } else if (/\b(english)\b/i.test(t) && /\b(speak|talk|switch|mode|language)\b/i.test(t)) {
+        cmd.lang = 'en-IN'; touched = true;
+      }
+
+      if (/\b(warm\s*light)\b/.test(t)) { cmd.light = 'warm'; touched = true; }
+      else if (/\b(day\s*light|daylight)\b/.test(t)) { cmd.light = 'daylight'; touched = true; }
+      else if (/\b(studio\s*light|ring\s*light|fill\s*light|bright\s*light)\b/.test(t)) { cmd.light = 'studio'; touched = true; }
+      else if (/\b(light\s*off|lights\s*off)\b/.test(t)) { cmd.light = 'off'; touched = true; }
+
+      if (/\b(brushing|brush\s*timer|start\s*routine|face\s*wash)\b/.test(t)) { cmd.routine = 'BRUSHING'; touched = true; }
+      if (/\b(be\s*serious|serious\s*mode)\b/.test(t)) { cmd.serious = true; touched = true; }
+      if (/\b(chill\s*mode|fun\s*mode|normal\s*mode)\b/.test(t)) { cmd.serious = false; touched = true; }
+
+      if (!cfg.seriousMode) {
+        if (/\b(cheer\s*me\s*up|hype\s*me|boost\s*me|power\s*mode|motivate\s*me)\b/i.test(t)) {
+          cmd.anim = 'boost';
+          cmd.emojis = ['⚡', '🔥', '🚀', '👑'];
+          touched = true;
+        }
+        if (/\bjarvis\s*(mode|hud|ring|core)?\b/i.test(t)) { cmd.anim = 'jarvis'; touched = true; }
+        if (/\bfire\s*emoji\b/.test(t)) { cmd.emojis = ['🔥']; touched = true; }
+        if (/\bconfetti|party\b/.test(t)) { cmd.anim = 'confetti'; cmd.emojis = ['🎉', '✨']; touched = true; }
+        if (/\blaser|scan\b/.test(t)) { cmd.anim = 'scan'; touched = true; }
+        if (/\baura|neon\b/.test(t)) { cmd.anim = 'aura'; touched = true; }
+        if (/\bsparkle\b/.test(t)) { cmd.anim = 'sparkles'; touched = true; }
+        if (/\bmatrix\b/.test(t)) { cmd.anim = 'matrix'; touched = true; }
+      }
+      if (/\bclear\s*effects|stop\s*animation|clear\s*fx\b/.test(t)) { cmd.anim = 'clear'; touched = true; }
+
+      return { touched, cmd, isPureDirectorCmd };
+    }
+
+    function askBuddy(promptText, includeVision = cfg.alwaysVision) {
+      if (!promptText) return;
+      if (liveConnected && liveSessionPromise) {
+        sendRealtimeText(promptText);
+      } else {
+        askBuddyREST(promptText, includeVision);
+      }
+    }
+
+    function handleUserInput(rawText) {
+      const text = String(rawText || '').trim();
+      if (!text) return;
+      presence.lastInteractionAt = Date.now();
+
+      if (isSpeakingTTS || isThinkingAI) interruptBuddy(false);
+
+      if (!isAwake) {
+        isAwake = true;
+        applyScreenState();
+        playChime('wake');
+      }
+
+      if (/\b(go\s*to\s*sleep|sleep\s*mirror|mirror\s*off|turn\s*off\s*mirror)\b/i.test(text)) {
+        isAwake = false;
+        applyScreenState();
+        interruptBuddy(false);
+        return;
+      }
+
+      if (/\b(be\s*quiet|stay\s*quiet|shut\s*up|chill\s*buddy|stop\s*talking)\b/i.test(text)) {
+        presence.quietUntil = Date.now() + 180000;
+        interruptBuddy(true);
+        showCaption('Got it — staying quiet.');
+        return;
+      }
+
+      const local = parseInstantLocalCommand(text);
+      if (local.touched) {
+        applyMirrorCommand(local.cmd);
+        if (isRecordingVideo && local.isPureDirectorCmd) return;
+        if (local.cmd.record === 'start' || local.cmd.record === 'stop') return;
+      }
+
+      showCaption(`You: ${text}`);
+      askBuddy(text, cfg.alwaysVision);
+    }
+
+    function checkProactiveTrigger() {
+      if (!poweredOn || !cfg.proactiveEnabled || isThinkingAI || isSpeakingTTS || isRecordingVideo) return;
+      const now = Date.now();
+      if (now < presence.quietUntil) return;
+      if (!presence.facePresent) return;
+
+      const presentDuration = now - presence.enteredAt;
+      const sinceInteraction = now - presence.lastInteractionAt;
+      const sinceProactive = now - presence.lastProactiveAt;
+
+      if (!presence.hasGreetedVisit && presentDuration > 4500 && sinceInteraction > 12000 && sinceProactive > 90000) {
+        presence.hasGreetedVisit = true;
+        presence.lastProactiveAt = now;
+        if (!isAwake) {
+          isAwake = true;
+          applyScreenState();
+        }
+        let prompt = `[Proactive check-in: ${cfg.userName} just stepped up to the mirror. Look at them via live camera (Energy ${presence.energyScore}% ${presence.vibeLabel}) and drop a crisp, uplifting 1-sentence check-in.]`;
+        if (cfg.stickyNotes.length > 0) {
+          const note = cfg.stickyNotes.shift();
+          saveCfg();
+          prompt = `[Proactive check-in: Greet ${cfg.userName} naturally and deliver their saved mirror reminder: "${note}" in 1-2 short sentences.]`;
+        }
+        askBuddy(prompt, true);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. COMPACT ON-SCREEN MIRROR KEYBOARD + RULES & MEMORY PANELS
+    // -------------------------------------------------------------------------
+    const KBD_ROWS = [
+      ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+      ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
+      ['z', 'x', 'c', 'v', 'b', 'n', 'm', '⌫'],
+      ['SPACE', 'CLEAR', 'SEND']
+    ];
+
+    function buildMirrorKeyboard() {
+      el.kbdContainer.innerHTML = '';
+      KBD_ROWS.forEach((row) => {
+        const rDiv = document.createElement('div');
+        rDiv.className = 'flex gap-1 justify-center';
+        row.forEach((key) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mk-key flex-1';
+          if (key === 'SPACE') { btn.textContent = 'Space'; btn.style.flex = '3'; }
+          else if (key === 'CLEAR') { btn.textContent = 'Clear'; btn.style.flex = '1.2'; }
+          else if (key === 'SEND') { btn.textContent = 'Send ↵'; btn.style.flex = '1.5'; btn.classList.add('glass-active'); }
+          else { btn.textContent = key; }
+
+          btn.addEventListener('click', () => {
+            if (key === '⌫') el.cmdInput.value = el.cmdInput.value.slice(0, -1);
+            else if (key === 'SPACE') el.cmdInput.value += ' ';
+            else if (key === 'CLEAR') el.cmdInput.value = '';
+            else if (key === 'SEND') {
+              const v = el.cmdInput.value.trim();
+              if (v) { el.cmdInput.value = ''; handleUserInput(v); }
+            } else {
+              el.cmdInput.value += key;
+            }
+            el.cmdInput.focus();
+          });
+          rDiv.appendChild(btn);
+        });
+        el.kbdContainer.appendChild(rDiv);
+      });
+    }
+    buildMirrorKeyboard();
+
+    function renderRulesPanel() {
+      el.rulesList.innerHTML = '';
+      if (!cfg.rules.length) {
+        el.rulesList.innerHTML = '<div class="text-white/40 italic">No rules yet.</div>';
+        return;
+      }
+      cfg.rules.forEach((rule, idx) => {
+        const div = document.createElement('div');
+        div.className = 'glass rounded-xl px-3 py-2 flex items-start justify-between gap-2';
+        div.innerHTML = `<span class="text-white/90 leading-snug"></span><button type="button" class="text-rose-300/70 hover:text-rose-300 text-xs shrink-0">✕</button>`;
+        div.querySelector('span').textContent = rule;
+        div.querySelector('button').addEventListener('click', () => {
+          cfg.rules.splice(idx, 1);
+          saveCfg();
+          renderRulesPanel();
+        });
+        el.rulesList.appendChild(div);
+      });
+    }
+
+    function renderMemoryPanel() {
+      el.memoryList.innerHTML = '';
+      const items = [
+        ...cfg.stickyNotes.map(n => `📌 Next visit: ${n}`),
+        ...cfg.memories.map(m => `• ${m}`)
+      ];
+      if (!items.length) {
+        el.memoryList.textContent = 'Buddy learns naturally as you talk, or say “Remind me next time to...”';
+        return;
+      }
+      items.forEach(line => {
+        const p = document.createElement('div');
+        p.textContent = line;
+        el.memoryList.appendChild(p);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. POWER-ON SEQUENCE & SINGLE-REGISTERED EVENT WIRING
+    // -------------------------------------------------------------------------
+    el.launchNameInput.value = cfg.userName;
+    setLanguageMode(cfg.langMode, false);
+
+    document.querySelectorAll('.launch-lang-btn').forEach(btn => {
+      btn.addEventListener('click', () => setLanguageMode(btn.dataset.launchLang, false));
+    });
+
+    function finishBootSequence() {
+      poweredOn = true;
+      presence.lastInteractionAt = Date.now();
+      presence.absentSince = Date.now() - 20000;
+
+      el.powerOverlay.classList.add('opacity-0', 'pointer-events-none');
+      setTimeout(() => el.powerOverlay.classList.add('hidden'), 650);
+
+      setLanguageMode(cfg.langMode, false);
+      setSeriousMode(cfg.seriousMode, false);
+      el.telemetryBar.classList.toggle('hidden', cfg.seriousMode || !cfg.jarvisHud);
+      syncSpeakerUI();
+      applyScreenState();
+      syncMirrorUI();
+      syncRecordingUI();
+      startRenderLoop();
+      if (!demoStudioMode) initMediaPipe();
+      setInterval(checkProactiveTrigger, 2000);
+
+      if (!cfg.seriousMode) spawnEmojis(['⚡', '✨'], 8);
+      connectLiveSession(true);
+    }
+
+    async function handlePowerOn() {
+      unlockAllAudioEngines();
+      const typedName = el.launchNameInput.value.trim();
+      if (typedName) {
+        cfg.userName = typedName;
+        saveCfg();
+      }
+
+      el.powerOnBtn.disabled = true;
+      el.powerOnBtn.textContent = 'INITIALIZING CORE...';
+      el.powerErrorBox.classList.add('hidden');
+
+      try {
+        playChime('wake');
+        await startCamera(facingMode);
+        finishBootSequence();
+      } catch (err) {
+        el.powerErrorText.textContent = err?.message || 'Camera permission was blocked. Allow camera access or launch Studio Mode.';
+        el.powerErrorBox.classList.remove('hidden');
+        el.powerOnBtn.disabled = false;
+        el.powerOnBtn.textContent = 'ENGAGE BUDDY';
+      }
+    }
+
+    el.powerOnBtn.addEventListener('click', handlePowerOn);
+    el.retryCamBtn.addEventListener('click', handlePowerOn);
+    el.demoModeBtn.addEventListener('click', () => {
+      unlockAllAudioEngines();
+      demoStudioMode = true;
+      playChime('wake');
+      finishBootSequence();
+    });
+
+    // Top-bar controls
+    el.liveVoicePill.addEventListener('click', () => {
+      unlockAllAudioEngines();
+      if (cfg.customApiKey && !liveConnected) connectLiveSession(false);
+      else toggleMicMute();
+    });
+
+    el.langCycleBtn.addEventListener('click', () => {
+      const next = LANG_CYCLE[(LANG_CYCLE.indexOf(cfg.langMode) + 1) % LANG_CYCLE.length];
+      setLanguageMode(next, true);
+    });
+
+    el.speakerQuickBtn.addEventListener('click', () => {
+      unlockAllAudioEngines();
+      cfg.ttsEnabled = !cfg.ttsEnabled;
+      saveCfg();
+      if (!cfg.ttsEnabled) interruptBuddy(false);
+      syncSpeakerUI();
+    });
+
+    el.hypeBtn.addEventListener('click', () => {
+      unlockAllAudioEngines();
+      if (cfg.seriousMode) setSeriousMode(false, false);
+      playChime('wake');
+      setAnimation('boost');
+      spawnEmojis(['⚡', '🔥', '🚀', '👑'], 14);
+      askBuddy(
+        `Give ${cfg.userName} an instant, electrifying JARVIS-style cheer-up & hype boost based on how they look right now! Make them smile and feel unstoppable in 2 crisp sentences.`,
+        true
+      );
+    });
+
+    el.recBtn.addEventListener('click', () => {
+      unlockAllAudioEngines();
+      if (isRecordingVideo) stopVideoRecording();
+      else startVideoRecording();
+    });
+    el.recChip.addEventListener('click', stopVideoRecording);
+
+    el.fillLightBtn.addEventListener('click', () => {
+      lightModeIdx = (lightModeIdx + 1) % LIGHT_MODES.length;
+      applyFillLight(LIGHT_MODES[lightModeIdx]);
+    });
+
+    el.opticsToggleBtn.addEventListener('click', () => {
+      el.opticsDrawer.classList.toggle('hidden');
+      el.opticsToggleBtn.classList.toggle('glass-active', !el.opticsDrawer.classList.contains('hidden'));
+    });
+
+    el.sleepBtn.addEventListener('click', () => {
+      isAwake = false;
+      interruptBuddy(false);
+      applyScreenState();
+    });
+
+    el.wakeBtn.addEventListener('click', () => {
+      unlockAllAudioEngines();
+      isAwake = true;
+      playChime('wake');
+      applyScreenState();
+    });
+
+    // Saved Clip Bar actions
+    el.savedClipDownloadBtn.addEventListener('click', () => { if (latestClip) triggerClipDownload(latestClip); });
+    el.savedClipShareBtn.addEventListener('click', () => { if (latestClip) shareClipNative(latestClip); });
+    el.savedClipDismissBtn.addEventListener('click', () => el.savedClipBar.classList.add('hidden'));
+
+    // Caption Bubble controls
+    el.replayVoiceBtn.addEventListener('click', () => {
+      unlockAllAudioEngines();
+      if (!lastSpokenText) return;
+      if (liveConnected) sendRealtimeText(`[Please repeat your last reply clearly: "${lastSpokenText}"]`);
+      else speakFastVoice(lastSpokenText);
+    });
+    el.dismissCaptionBtn.addEventListener('click', () => el.captionBubble.classList.add('hidden'));
+
+    // Optics Drawer controls
+    document.querySelectorAll('.target-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.target;
+        activeTarget = target;
+        if (target === 'full') {
+          zoomEnabled = false;
+          targetZoomLevel = 1.0;
+          isoWhiteEnabled = false;
+        } else {
+          zoomEnabled = true;
+          targetZoomLevel = TARGET_DEFAULT_ZOOM[target] || 2.8;
+        }
+        syncMirrorUI();
+      });
+    });
+
+    el.zoomToggleBtn.addEventListener('click', () => {
+      zoomEnabled = !zoomEnabled;
+      if (zoomEnabled && targetZoomLevel <= 1.05) targetZoomLevel = 2.4;
+      if (!zoomEnabled) targetZoomLevel = 1.0;
+      syncMirrorUI();
+    });
+
+    el.isoWhiteBtn.addEventListener('click', () => {
+      isoWhiteEnabled = !isoWhiteEnabled;
+      if (isoWhiteEnabled && activeTarget === 'full') activeTarget = 'nose';
+      syncMirrorUI();
+    });
+
+    el.resetOpticsBtn.addEventListener('click', () => {
+      activeTarget = 'full';
+      zoomEnabled = false;
+      targetZoomLevel = 1.0;
+      isoWhiteEnabled = false;
+      syncMirrorUI();
+    });
+
+    el.zoomSlider.addEventListener('input', () => {
+      targetZoomLevel = parseFloat(el.zoomSlider.value);
+      zoomEnabled = targetZoomLevel > 1.05;
+      syncMirrorUI();
+    });
+
+    el.featherSlider.addEventListener('input', () => {
+      isoFeatherPx = parseInt(el.featherSlider.value, 10);
+      syncMirrorUI();
+    });
+
+    // FX Drawer controls
+    el.fxToggleBtn.addEventListener('click', () => {
+      el.fxDrawer.classList.toggle('hidden');
+      el.fxToggleBtn.classList.toggle('glass-active', !el.fxDrawer.classList.contains('hidden'));
+    });
+
+    document.querySelectorAll('.fx-emoji-btn').forEach(btn => {
+      btn.addEventListener('click', () => spawnEmojis([btn.dataset.emoji], 10));
+    });
+
+    document.querySelectorAll('.fx-anim-btn').forEach(btn => {
+      btn.addEventListener('click', () => setAnimation(btn.dataset.anim));
+    });
+
+    // Bottom Command Pill controls
+    el.micBtn.addEventListener('click', () => {
+      unlockAllAudioEngines();
+      if (isSpeakingTTS || isThinkingAI) {
+        interruptBuddy(true);
+        showInterim('Interrupted — go ahead!');
+        return;
+      }
+      toggleMicMute();
+    });
+
+    el.kbdToggleBtn.addEventListener('click', () => {
+      el.keyboardDrawer.classList.toggle('hidden');
+      el.kbdToggleBtn.classList.toggle('glass-active', !el.keyboardDrawer.classList.contains('hidden'));
+    });
+
+    el.flipCamBtn.addEventListener('click', () => {
+      if (!demoStudioMode) {
+        startCamera(facingMode === 'user' ? 'environment' : 'user').catch(() => {});
+      }
+    });
+
+    el.sendBtn.addEventListener('click', () => {
+      unlockAllAudioEngines();
+      const val = el.cmdInput.value.trim();
+      if (!val) return;
+      el.cmdInput.value = '';
+      handleUserInput(val);
+    });
+
+    el.cmdInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.sendBtn.click();
+      }
+    });
+
+    // Studio Menu Open / Close & Controls
+    el.menuBtn.addEventListener('click', () => {
+      el.userNameInput.value = cfg.userName;
+      el.voiceSelect.value = cfg.voiceName || 'Puck';
+      el.customKeyInput.value = cfg.customApiKey || '';
+      el.toggleProactive.checked = cfg.proactiveEnabled;
+      el.toggleBargeIn.checked = cfg.bargeInEnabled;
+      el.toggleTTS.checked = cfg.ttsEnabled;
+      el.toggleReticle.checked = cfg.showReticle;
+      el.toggleJarvisHud.checked = cfg.jarvisHud;
+      el.toggleAlwaysVision.checked = cfg.alwaysVision;
+      renderRulesPanel();
+      renderMemoryPanel();
+      renderSessionClips();
+      el.menuOverlay.classList.remove('hidden');
+    });
+
+    el.closeMenuBtn.addEventListener('click', () => el.menuOverlay.classList.add('hidden'));
+    el.menuOverlay.addEventListener('click', (e) => {
+      if (e.target === el.menuOverlay) el.menuOverlay.classList.add('hidden');
+    });
+
+    el.userNameInput.addEventListener('change', () => {
+      const v = el.userNameInput.value.trim();
+      if (v) { cfg.userName = v; saveCfg(); }
+    });
+
+    el.voiceSelect.addEventListener('change', () => {
+      cfg.voiceName = el.voiceSelect.value;
+      saveCfg();
+      if (poweredOn && cfg.customApiKey) connectLiveSession(false);
+    });
+
+    el.customKeyInput.addEventListener('change', () => {
+      cfg.customApiKey = el.customKeyInput.value.trim();
+      saveCfg();
+      if (poweredOn) connectLiveSession(false);
+    });
+
+    // Speaker test buttons (EN, తెలుగు, हिन्दी, मराठी)
+    function runSpeakerTest(text, langCode) {
+      unlockAllAudioEngines();
+      if (liveConnected) {
+        sendRealtimeText(`[Say loudly and naturally: "${text}"]`);
+      } else {
+        showCaption(text);
+        speakFastVoice(text, langCode);
+      }
+    }
+
+    el.testEnBtn.addEventListener('click', () => runSpeakerTest(`Yo ${cfg.userName}, Buddy live voice is locked in and crystal clear!`, 'en-IN'));
+    el.testTeBtn.addEventListener('click', () => runSpeakerTest(`హలో ${cfg.userName}! బడ్డీ లైవ్ తెలుగు వాయిస్ సూపర్ ఫాస్ట్ గా పని చేస్తోంది!`, 'te-IN'));
+    el.testHiBtn.addEventListener('click', () => runSpeakerTest(`हेलो ${cfg.userName}! बड्डी की लाइव आवाज़ एकदम सुपर फास्ट और क्लियर आ रही है!`, 'hi-IN'));
+    el.testMrBtn.addEventListener('click', () => runSpeakerTest(`नमस्कार ${cfg.userName}! बड्डीचा लाईव्ह आवाज एकदम सुपरफास्ट आणि भारी येतोय!`, 'mr-IN'));
+
+    el.exitCheckBtn.addEventListener('click', () => {
+      unlockAllAudioEngines();
+      el.menuOverlay.classList.add('hidden');
+      askBuddy(`Do a sharp 5-second Exit Check on ${cfg.userName}: check hair, collar, grooming, and overall vibe honestly in 2 punchy sentences.`, true);
+    });
+
+    el.routineStartBtn.addEventListener('click', () => {
+      el.menuOverlay.classList.add('hidden');
+      if (routineTimer.active) stopRoutineTimer(false);
+      else startRoutineTimer('BRUSHING', 120);
+    });
+
+    el.seriousToggleBtn.addEventListener('click', () => setSeriousMode(!cfg.seriousMode, true));
+    el.glassModeBtn.addEventListener('click', () => {
+      cfg.glassMode = !cfg.glassMode;
+      saveCfg();
+      applyScreenState();
+    });
+
+    el.addRuleBtn.addEventListener('click', () => {
+      const val = el.newRuleInput.value.trim();
+      if (!val) return;
+      cfg.rules.push(val);
+      el.newRuleInput.value = '';
+      saveCfg();
+      renderRulesPanel();
+      if (liveConnected) sendRealtimeText(`[New non-negotiable user rule added: "${val}". Obey it strictly from now on.]`);
+    });
+
+    el.clearMemoryBtn.addEventListener('click', () => {
+      cfg.memories = [];
+      cfg.stickyNotes = [];
+      saveCfg();
+      renderMemoryPanel();
+    });
+
+    el.toggleProactive.addEventListener('change', () => { cfg.proactiveEnabled = el.toggleProactive.checked; saveCfg(); });
+    el.toggleBargeIn.addEventListener('change', () => { cfg.bargeInEnabled = el.toggleBargeIn.checked; saveCfg(); });
+    el.toggleTTS.addEventListener('change', () => {
+      cfg.ttsEnabled = el.toggleTTS.checked;
+      saveCfg();
+      syncSpeakerUI();
+      if (!cfg.ttsEnabled) interruptBuddy(false);
+    });
+    el.toggleReticle.addEventListener('change', () => { cfg.showReticle = el.toggleReticle.checked; saveCfg(); });
+    el.toggleJarvisHud.addEventListener('change', () => {
+      cfg.jarvisHud = el.toggleJarvisHud.checked;
+      saveCfg();
+      el.telemetryBar.classList.toggle('hidden', cfg.seriousMode || !cfg.jarvisHud);
+    });
+    el.toggleAlwaysVision.addEventListener('change', () => { cfg.alwaysVision = el.toggleAlwaysVision.checked; saveCfg(); });
+  </script>
+</body>
+</html>
